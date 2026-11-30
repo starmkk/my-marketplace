@@ -1,6 +1,19 @@
 export type BoardTab = 'status' | 'terms' | 'decisions' | 'changes'
 
-export type TrackRow = { name: string; done: number; total: number; doing: string[] }
+// key: 로드맵 트랙 키 — 남은 작업(RemainingRow.track)을 트랙별로 묶는 데 씀
+export type TrackRow = { key: string; name: string; done: number; total: number; doing: string[] }
+// 남은 작업 표의 묶음: doing 진행 / next '다음 착수 가능' 과 같은 술어 / blocked 보류·결정 필요 / other 그 밖(선행 대기 등)
+export type Readiness = 'doing' | 'next' | 'blocked' | 'other'
+// 완료가 아닌 말단 항목 한 줄. estimate 는 원문(앞뒤 공백 제거, 없으면 ''), minutes 는 해석한 분(해석 불가·미기재면 null)
+export type RemainingRow = {
+  id: string
+  title: string
+  status: string
+  readiness: Readiness
+  track: string
+  estimate: string
+  minutes: number | null
+}
 export type StageRow = { id: string; title: string; status: string; isCurrent: boolean }
 // sig: 표시용으로 자르기 전의 행 전체(모든 칸) — 변경 탭이 내용 변경을 잘린 값에 기대지 않고 비교하는 데 씀
 export type DecisionRow = { id: string; topic: string; detail: string; source: string; sig?: string }
@@ -41,6 +54,10 @@ export type BoardData = {
   warnings: string[]
   // 로드맵 전 항목(하위 포함) — 변경 탭 비교용
   items: ItemSnap[]
+  // 남은 작업(완료가 아닌 말단 항목) — doing → next → other → blocked 순
+  remaining: RemainingRow[]
+  // 데이터 형식 주의(읽기 실패가 아님) — 패널에 '주의' 로 보이되 warnings 와 달리 변경 비교·알림을 막지 않음
+  notes: string[]
   // 읽은 소스별 행 수(로드맵은 항목 수, 결정은 표 행 수) — 소스가 비거나 구성이 바뀐 것을 삭제로 오판하지 않으려는 변경 탭 비교용
   sourceRows: Record<string, number>
   error?: string

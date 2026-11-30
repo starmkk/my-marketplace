@@ -1,9 +1,10 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Baseline, BoardData, BoardTab, DecisionRow, GitNow, GitSnap, Term } from '../types'
+import type { Baseline, BoardData, BoardTab, DecisionRow, GitNow, GitSnap, RemainingRow, Term } from '../types'
 import { advanceNotices, changesMarkdown, readGit, takeBaseline } from './changes'
 import type { GitRun } from './changes'
+import { estimateTotals, formatMinutes, kMinutesPerDay } from './estimate'
 import { sameStamps, stampOf } from './freshness'
 import { kDefaultGlossary, findTerms, mergeSeen } from './glossary'
 import { buildBoard, cell, folderTitle, formatLocalTime, isClosedByPerson, kConfigPath, kDefaultTitle, parseBoardCommand, validateConfig } from './parse'
@@ -43,7 +44,10 @@ const kSetupGuide = [
   '  "glossary": [{ "term": "SSH", "meaning": "원격 접속 규약", "match": ["SSH"] }]',
   '}',
   '```',
-  '로드맵 JSON 은 `{ tracks: [{key,name}], items: [{id, track, parent, title, deps, status}] }` 형식(상태 기본값 완료·진행·대기·보류·결정 필요).',
+  '로드맵 JSON 은 `{ tracks: [{key,name}], items: [{id, track, parent, title, deps, status, estimate?}] }` 형식' +
+    '(상태 기본값 완료·진행·대기·보류·결정 필요).',
+  '`estimate` 는 선택 — 말단 항목의 예상 소요를 `30m`·`1.5h`·`2d` 처럼 수와 단위 하나로(m·min·분 / h·시간 / d·일, 1일=' +
+    `${kMinutesPerDay / 60}시간). 상위 항목의 값은 합계에서 빠짐.`,
 ].join('\n')
 
 // 엔진 시계($.clock)를 로컬 시각 문자열로 — 시험에서 mock.clock 으로 고정할 수 있음
@@ -154,8 +158,51 @@ async function captureBaseline($: EngineInterface): Promise<void> {
 function emptyBoard(loadedAt: string): BoardData {
   return {
     title: kDefaultTitle, asOf: '-', currentStage: '-', tracks: [], stages: [], doing: [], nextUp: [],
-    recent: [], past: [], pending: [], unclassified: [], glossary: [], sources: [], loadedAt, warnings: [], items: [], sourceRows: {},
+    recent: [], past: [], pending: [], unclassified: [], glossary: [], sources: [], loadedAt, warnings: [], items: [],
+    remaining: [], notes: [], sourceRows: {},
   }
+}
+
+// 트랙 표의 '남은 예상' 칸 — 남은 작업이 없으면 '—', 합계에서 빠진 미기재·해석 불가 수를 덧붙임
+function trackRemaining(rows: RemainingRow[]): string {
+  if (!rows.length) {
+    return '—'
+  }
+  const t = estimateTotals(rows)
+  const missing = [
+    t.unestimated ? `+${t.unestimated} 미기재` : '',
+    t.unparsed ? `+${t.unparsed} 해석 불가` : '',
+  ].filter(Boolean)
+  return `${formatMinutes(t.minutes)}${missing.length ? ` (${missing.join(' · ')})` : ''}`
+}
+
+function estimateCell(r: RemainingRow): string {
+  if (r.minutes !== null) {
+    return formatMinutes(r.minutes)
+  }
+  return r.estimate === '' ? '—' : `⚠ ${r.estimate}`
+}
+
+function remainingSection(rows: RemainingRow[]): string {
+  const t = estimateTotals(rows)
+  const summary = [
+    `${rows.length}건`,
+    `예상 합계 ${formatMinutes(t.minutes)}`,
+    `1일=${kMinutesPerDay / 60}시간`,
+    `미기재 ${t.unestimated}`,
+    `해석 불가 ${t.unparsed}`,
+  ]
+  const head = `### 남은 작업 (${summary.join(' · ')})`
+  if (!rows.length) {
+    return `${head}\n_남은 작업 없음_`
+  }
+  const body = rows
+    .map(r => {
+      const status = `${r.status}${r.readiness === 'next' ? ' · 착수 가능' : ''}`
+      return `| ${cell(r.id)} | ${cell(r.title)} | ${cell(status)} | ${cell(estimateCell(r))} |`
+    })
+    .join('\n')
+  return `${head}\n| ID | 내용 | 상태 | 예상 소요 |\n|---|---|---|---|\n${body}`
 }
 
 function statusMarkdown(b: BoardData): string {
@@ -163,7 +210,11 @@ function statusMarkdown(b: BoardData): string {
     return '_로드맵이 설정되지 않았거나 읽지 못함 (`roadmap` 항목 확인)_'
   }
   const trackRows = b.tracks
-    .map(t => `| ${cell(t.name)} | ${t.done}/${t.total} (${t.total ? Math.round((t.done * 100) / t.total) : 0}%) | ${cell(t.doing.join(' · ') || '—')} |`)
+    .map(t => {
+      const progress = `${t.done}/${t.total} (${t.total ? Math.round((t.done * 100) / t.total) : 0}%)`
+      const left = trackRemaining(b.remaining.filter(r => r.track === t.key))
+      return `| ${cell(t.name)} | ${progress} | ${cell(t.doing.join(' · ') || '—')} | ${left} |`
+    })
     .join('\n')
   const stageRows = b.stages
     .map(s => `| ${s.isCurrent ? '▶ ' : ''}${s.id} | ${cell(s.title)} | ${s.isCurrent ? `**${s.status}**` : s.status} |`)
@@ -172,7 +223,8 @@ function statusMarkdown(b: BoardData): string {
     `### 현재 단계\n**${cell(b.currentStage)}**`,
     `- 진행 중: ${b.doing.join(' · ') || '없음'}`,
     `- 다음 착수 가능: ${b.nextUp.join(' · ') || '없음'}`,
-    `\n### 트랙별 진행률 (기준 ${b.asOf})\n| 트랙 | 완료 | 진행 중 |\n|---|---|---|\n${trackRows}`,
+    `\n### 트랙별 진행률 (기준 ${b.asOf})\n| 트랙 | 완료 | 진행 중 | 남은 예상 |\n|---|---|---|---|\n${trackRows}`,
+    `\n${remainingSection(b.remaining)}`,
     `\n### 전체 단계\n| ID | 내용 | 상태 |\n|---|---|---|\n${stageRows}`,
   ].join('\n')
 }
@@ -361,7 +413,7 @@ export const register: Register = on => {
           <Button key="refresh" label="새로고침" hotkey="r" onPress={() => reload($, true)} />
         </Box>
         {board?.error && <Text color="red">읽기 실패: {board.error}</Text>}
-        {(board?.warnings ?? []).map(w => (
+        {[...(board?.warnings ?? []), ...(board?.notes ?? [])].map(w => (
           <Text color="yellow">주의: {w}</Text>
         ))}
         <Text dimColor>

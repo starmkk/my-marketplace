@@ -13,7 +13,7 @@ const row = (id: string, source: string, topic = '주제', detail = '내용', si
 
 const kBoard = (over: Partial<BoardData> = {}): BoardData => ({
   title: 't', asOf: '-', currentStage: '-', tracks: [], stages: [], doing: [], nextUp: [],
-  recent: [], past: [], pending: [], unclassified: [], glossary: [], sources: [], loadedAt: 'x', warnings: [], items: [], sourceRows: {}, ...over,
+  recent: [], past: [], pending: [], unclassified: [], glossary: [], sources: [], loadedAt: 'x', warnings: [], items: [], remaining: [], notes: [], sourceRows: {}, ...over,
 })
 
 describe('로드맵 비교', () => {
