@@ -5,8 +5,9 @@ description: >
   분할 규칙과 무손실 분할, 계획서는 계약만 기술하는 규칙과 계획서 파일 위치, 계획서 작성 전 기록된
   결정 조회, 일일 dev-log 작성 시점·기록 항목을 다룬다.
   docs/ 아래에 .md 를 만들거나 옮길 때, 스펙·설계·계획서를 작성하거나 500줄을 넘겨 분할할 때,
-  PLAN.md·report.md 위치를 정할 때, dev-log 를 쓰거나 마일스톤을 기록할 때, "문서 저장",
-  "문서 분할", "계획서", "dev-log", "개발 로그", "docs/README 인덱스" 가 언급될 때 사용하라.
+  PLAN.md·report.md 위치를 정할 때, 사용자에게 넘기는 보고서를 쓸 때, dev-log 를 쓰거나 마일스톤을
+  기록할 때, "문서 저장", "문서 분할", "계획서", "dev-log", "개발 로그", "최종보고서", "docs/README
+  인덱스" 가 언급될 때 사용하라.
   하위폴더 필수·500줄 상한·일일 dev-log 원칙은 전역 CLAUDE.md 에 있으며 이 스킬은 그 상세판이다.
 ---
 
@@ -59,6 +60,12 @@ Specs, designs, and plans (`.md`) keep a **main file ≤ 500 lines**; anything l
   (2026-11-16: a plan missed frozen runtime settings — w8a, precision=low, memory=normal,
   unpatched libMNN — and the user had to restate them)
 - Exempt: dev-logs (one file per day) and handoffs (self-contained by design)
+
+## Reports Handed to the User
+
+- A report the user reads or passes on (final report, analysis summary) explains each
+  abbreviation, metric, and internal step name at first use, or ends with a glossary table
+  (2026-11-30: one final-report session drew 8 follow-up questions — p50/p99, 401/405 tail, ASan)
 
 ## Development Log (`docs/dev-logs/`) (IMPORTANT)
 

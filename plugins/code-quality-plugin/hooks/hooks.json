@@ -1,5 +1,5 @@
 {
-  "description": "code-quality-plugin — Serena 우선 코드검색 경고 훅 · 시스템 python pytest 차단 훅 · pkill/pgrep -f 자기 매칭 차단 훅 · 루트·네트워크 마운트 상위 find 차단 훅",
+  "description": "code-quality-plugin — Serena 우선 코드검색 경고 훅 · 시스템 python pytest 차단 훅 · pkill/pgrep -f 자기 매칭 차단 훅 · 루트·네트워크 마운트 상위 find 차단 훅 · 빈 변수로 시작하는 쓰기 경로 차단 훅",
   "hooks": {
     "PreToolUse": [
       {
@@ -23,6 +23,11 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/root_find_guard.py\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/unset_var_path_guard.py\"",
             "timeout": 10
           }
         ]
