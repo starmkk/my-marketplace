@@ -8,7 +8,7 @@ import type { BoardData, DecisionRow, ItemSnap } from '../types'
 const kBoard = (over: Partial<BoardData> = {}): BoardData => ({
   title: '데모', asOf: '-', currentStage: '-', tracks: [], stages: [], doing: [], nextUp: [],
   recent: [], past: [], pending: [], unclassified: [], glossary: [], sources: [], loadedAt: 'x', warnings: [], items: [],
-  sourceRows: { 로드맵: 1, 결정: 1 }, ...over,
+  remaining: [], notes: [], sourceRows: { 로드맵: 1, 결정: 1 }, ...over,
 })
 const item = (id: string, status: string, parent: string | null = null): ItemSnap => ({ id, title: `${id} 제목`, status, parent })
 const row = (id: string, topic = `${id} 주제`): DecisionRow => ({ id, topic, detail: '내용', source: '결정' })
@@ -16,7 +16,7 @@ const row = (id: string, topic = `${id} 주제`): DecisionRow => ({ id, topic, d
 describe('footer 라벨', () => {
   test('현재 단계 ID · 전체 진행률 · 미결 수', () => {
     const b = kBoard({
-      tracks: [{ name: 'a', done: 3, total: 5, doing: [] }, { name: 'b', done: 4, total: 7, doing: [] }],
+      tracks: [{ key: 'a', name: 'a', done: 3, total: 5, doing: [] }, { key: 'b', name: 'b', done: 4, total: 7, doing: [] }],
       stages: [{ id: 'M0', title: '', status: '완료', isCurrent: false }, { id: 'M3', title: '', status: '진행', isCurrent: true }],
       pending: [row('Q-1'), row('Q-2')],
     })

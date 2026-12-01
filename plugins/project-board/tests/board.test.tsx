@@ -4,7 +4,8 @@ import type { On } from 'claude-code'
 
 import { findTerms, kDefaultGlossary, mergeSeen } from '../hooks/glossary'
 import { buildBoard, folderTitle, formatLocalTime, isClosedByPerson, mergeGlossary, parseBoardCommand, parseDecisions, plainText, tableRows, validateConfig } from '../hooks/parse'
-import type { BoardConfig, DecisionSource } from '../hooks/parse'
+import { remainingWork, summarizeRoadmap } from '../hooks/parse'
+import type { BoardConfig, DecisionSource, Roadmap } from '../hooks/parse'
 
 const kRoadmap = {
   as_of: '2026-10-31',
@@ -60,7 +61,7 @@ describe('roadmap', () => {
   })
   test('진행률은 말단 항목 기준', async () => {
     const b = await buildBoard(kConfig, readFake, [], 't')
-    expect(b.tracks[0]).toEqual({ name: '코어', done: 1, total: 2, doing: [] })
+    expect(b.tracks[0]).toEqual({ key: 'core', name: '코어', done: 1, total: 2, doing: [] })
     expect(b.tracks[1]?.total).toBe(2)
   })
   test('상태 이름을 바꾼 프로젝트도 읽음(json 형식)', async () => {
@@ -76,6 +77,81 @@ describe('roadmap', () => {
     expect(b.recent.map(r => r.id)).toEqual(['U-1'])
     const b2 = await buildBoard(kConfig, async p => (p === 'design.html' ? '<p>x</p>' : null), [], 't')
     expect(b2.warnings.some(w => w.includes('roadmap-data'))).toBe(true)
+  })
+})
+
+// ---- 1.0.4: 남은 작업과 예상 소요 ----
+
+// 진행·착수 가능(최상위·진행 중 상위의 하위)·선행 대기·보류·결정 필요·완료와 상위 항목(estimate 포함)을 섞은 로드맵
+const kWork: Roadmap = {
+  tracks: [{ key: 'core', name: '코어' }, { key: 'app', name: '앱' }],
+  items: [
+    { id: 'B-1', track: 'core', parent: null, title: '보류 작업', deps: [], status: '보류', estimate: '1d' },
+    { id: 'O-1', track: 'core', parent: null, title: '선행 대기', deps: ['D-1'], status: '대기' },
+    { id: 'D-1', track: 'core', parent: null, title: '진행 작업', deps: [], status: '진행', estimate: '2h' },
+    { id: 'M', track: 'app', parent: null, title: '묶음', deps: [], status: '진행', estimate: '3d' },
+    { id: 'M-1', track: 'app', parent: 'M', title: '하위 착수', deps: [], status: '대기', estimate: '30m' },
+    { id: 'M-2', track: 'app', parent: 'M', title: '하위 완료', deps: [], status: '완료', estimate: '1h' },
+    { id: 'N-1', track: 'app', parent: null, title: '바로 착수', deps: [], status: '대기', estimate: ' 2~3h ' },
+    { id: 'X-1', track: 'app', parent: null, title: '결정 대기', deps: [], status: '결정 필요' },
+  ],
+}
+const kWorkHtml = `<script type="application/json" id="roadmap-data">${JSON.stringify(kWork)}</script>`
+
+describe('남은 작업', () => {
+  test('완료와 상위(자식 있는) 항목은 빠지고, 상위의 estimate 는 경고로 알림', () => {
+    const { rows, notes } = remainingWork(kWork, {})
+    const ids = rows.map(r => r.id)
+    expect(ids).not.toContain('M-2')
+    expect(ids).not.toContain('M')
+    expect(ids.length).toBe(6)
+    expect(notes).toEqual(['상위 항목 estimate 무시: M'])
+  })
+  test('착수 가능(next)은 다음 착수 가능(nextUp)과 같은 술어', () => {
+    const { rows } = remainingWork(kWork, {})
+    const { nextUp } = summarizeRoadmap(kWork)
+    expect(rows.filter(r => r.readiness === 'next').map(r => r.id)).toEqual(['M-1', 'N-1'])
+    for (const r of rows) {
+      expect(r.readiness === 'next').toBe(nextUp.includes(r.id))
+    }
+  })
+  test('정렬은 진행 → 착수 가능 → 그 밖 → 보류·결정 필요, 같은 묶음은 원래 순서', () => {
+    const { rows } = remainingWork(kWork, {})
+    expect(rows.map(r => [r.id, r.readiness])).toEqual([
+      ['D-1', 'doing'], ['M-1', 'next'], ['N-1', 'next'], ['O-1', 'other'], ['B-1', 'blocked'], ['X-1', 'blocked'],
+    ])
+  })
+  // RemainingRow 계약 필드(트랙 키·앞뒤 공백을 뺀 원문·분·제목 70자)를 직접 확인 — 표 렌더가 기대는 값
+  test('행에 트랙 키·원문 estimate(없으면 빈 문자열)·해석한 분, 제목은 70자로 자름', () => {
+    const long = { ...kWork, items: [{ id: 'L-1', track: 'core', parent: null, title: '가'.repeat(100), deps: [], status: '대기' }] }
+    const { rows } = remainingWork(kWork, {})
+    expect(rows.find(r => r.id === 'D-1')).toEqual({
+      id: 'D-1', title: '진행 작업', status: '진행', readiness: 'doing', track: 'core', estimate: '2h', minutes: 120,
+    })
+    expect(rows.find(r => r.id === 'N-1')).toMatchObject({ estimate: '2~3h', minutes: null })
+    expect(rows.find(r => r.id === 'O-1')).toMatchObject({ estimate: '', minutes: null })
+    expect(remainingWork(long, {}).rows[0]?.title.length).toBe(70)
+  })
+  // 손으로 쓴 JSON 의 숫자 estimate 가 로드맵 전체 읽기 실패(throw)로 번지지 않고 해석 불가로 보이는지 — 계약 밖 오류 경로
+  test('문자열이 아닌 estimate 는 던지지 않고 해석 불가 원문으로 남음', () => {
+    const odd = { ...kWork, items: [{ id: 'Z-1', track: 'core', parent: null, title: 'z', deps: [], status: '대기', estimate: 3 as never }] }
+    expect(remainingWork(odd, {}).rows[0]).toMatchObject({ estimate: '3', minutes: null })
+  })
+  // statuses 설정을 무시하면 영어 상태 프로젝트에서 전부 other 로 조용히 틀어짐 — 기존 roadmap 시험과 같은 경로
+  test('상태 이름을 바꾼 프로젝트도 같은 묶음으로 나눔', () => {
+    const map: Record<string, string> = { 완료: 'done', 진행: 'wip', 대기: 'todo', 보류: 'hold', '결정 필요': 'ask' }
+    const en = { ...kWork, items: kWork.items.map(i => ({ ...i, status: map[i.status] ?? i.status })) }
+    const statuses = { done: 'done', doing: 'wip', waiting: 'todo', hold: 'hold', decision: 'ask' }
+    expect(remainingWork(en, { statuses }).rows.map(r => r.readiness)).toEqual(['doing', 'next', 'next', 'other', 'blocked', 'blocked'])
+  })
+  // 편차 확인: 상위 estimate 경고가 warnings(읽기 실패 취급 → 변경 비교·알림 중단)가 아니라 notes 로 들어감
+  test('buildBoard 는 remaining 을 채우고 상위 estimate 경고를 notes 에 담음(warnings 는 그대로 비어 있음)', async () => {
+    const cfg: BoardConfig = { roadmap: { file: 'r.html', format: 'html-script', id: 'roadmap-data' } }
+    const b = await buildBoard(cfg, async () => kWorkHtml, [], 't')
+    expect(b.remaining.map(r => r.id)).toEqual(['D-1', 'M-1', 'N-1', 'O-1', 'B-1', 'X-1'])
+    expect(b.notes).toEqual(['상위 항목 estimate 무시: M'])
+    expect(b.warnings).toEqual([])
+    expect(b.tracks.map(t => t.key)).toEqual(['core', 'app'])
   })
 })
 
@@ -709,5 +785,45 @@ describe('변경 감지 생략과 변화 알림', () => {
     await $.turn.complete({ ...kDone })
     await $.turn.complete({ ...kDone })
     expect(w.log.toasts.length).toBe(1)
+  })
+})
+
+describe('남은 작업 표시', () => {
+  const kPaneProps = { title: 't', isFocused: false, bodyColumns: 80, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} } as const
+  const panel = async ($: Engine, tabKey = 'tab-status') => {
+    const ui = await $.ui.mount({ plugin: 'project-board', surface: 'terminal', component: 'Pane', requestId: 'project-board', props: kPaneProps })
+    await ui.press({ key: tabKey })
+    const md = (await ui.find({ type: 'Markdown' }))?.text ?? ''
+    const notes = (await ui.findAll({ type: 'Text', text: /^주의/ })).map(t => t.text)
+    await ui.unmount()
+    return { md, notes }
+  }
+
+  test('개발 현황 탭에 트랙별 남은 예상·남은 작업 표와 합계, 상위 estimate 주의가 보이고 변경 비교는 막지 않음', async ($, on) => {
+    world(on, { files: { 'design.html': kWorkHtml } })
+    await $.session.start(kStart)
+    const { md, notes } = await panel($)
+    expect(md).toContain('| 트랙 | 완료 | 진행 중 | 남은 예상 |')
+    expect(md).toContain('| 코어 | 0/3 (0%) | D-1 | 10h (+1 미기재) |')
+    expect(md).toContain('| 앱 | 1/4 (25%) | M | 30m (+1 미기재 · +1 해석 불가) |')
+    expect(md).toContain('### 남은 작업 (6건 · 예상 합계 10h 30m · 1일=8시간 · 미기재 2 · 해석 불가 1)')
+    expect(md).toContain('| ID | 내용 | 상태 | 예상 소요 |')
+    expect(md).toContain('| D-1 | 진행 작업 | 진행 | 2h |')
+    expect(md).toContain('| M-1 | 하위 착수 | 대기 · 착수 가능 | 30m |')
+    expect(md).toContain('| N-1 | 바로 착수 | 대기 · 착수 가능 | ⚠ 2~3h |')
+    expect(md).toContain('| O-1 | 선행 대기 | 대기 | — |')
+    expect(md).toContain('| B-1 | 보류 작업 | 보류 | 8h |')
+    expect(md.indexOf('| D-1 | 진행 작업')).toBeLessThan(md.indexOf('| X-1 | 결정 대기'))
+    expect(notes).toEqual(['주의: 상위 항목 estimate 무시: M'])
+    expect((await panel($, 'tab-changes')).md).not.toContain('일부 소스')
+  })
+  // 경계(남은 작업 0건): 빈 표 대신 안내 문구, 트랙 칸은 '—'
+  test('남은 작업이 없으면 안내 문구와 트랙 칸 —', async ($, on) => {
+    const done = { ...kWork, items: kWork.items.map(i => ({ ...i, status: '완료', estimate: undefined })) }
+    world(on, { files: { 'design.html': `<script type="application/json" id="roadmap-data">${JSON.stringify(done)}</script>` } })
+    await $.session.start(kStart)
+    const { md } = await panel($)
+    expect(md).toContain('### 남은 작업 (0건 · 예상 합계 0m · 1일=8시간 · 미기재 0 · 해석 불가 0)\n_남은 작업 없음_')
+    expect(md).toContain('| 코어 | 3/3 (100%) | — | — |')
   })
 })

@@ -38,6 +38,9 @@ description: >
 - **`PYTHONPATH` 오염**: 환경의 `PYTHONPATH` 에 무관한 프로젝트가 들어 있으면 pytest 수집이 그
   트리로 새어나감. 검증은 `env -u PYTHONPATH` 로 실행하거나 `PYTHONPATH=scripts` 로 **덮어씀**
   (기존 값에 누적 금지).
+- **voiceguard Python 3.10**: voiceguard 컨테이너는 3.10.17(호스트 3.12.3)이라 3.12 문법이 SyntaxError 로
+  실패함 — f-string 식 안 백슬래시·같은 따옴표 중첩 금지, 경로는 argv 로 넘김, 긴 인라인 스크립트는
+  `python3 -c`·stdin 대신 Write 로 파일에 쓴 뒤 실행(stdin 실행은 `__file__` 없음)
 
 ```bash
 env -u PYTHONPATH .venv/bin/python -m pytest

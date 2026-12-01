@@ -1,6 +1,7 @@
 // 프로젝트 문서(HTML·Markdown·JSON)에서 패널 데이터를 뽑는 순수 함수 모음.
 // 무엇을 어디서 읽을지는 프로젝트의 .claude/project-board.json(BoardConfig)이 정한다.
-import type { BoardData, DecisionRow, ItemSnap, StageRow, Term, TrackRow } from '../types'
+import type { BoardData, DecisionRow, ItemSnap, Readiness, RemainingRow, StageRow, Term, TrackRow } from '../types'
+import { parseEstimate } from './estimate'
 
 // ---- 설정 ----
 
@@ -75,11 +76,14 @@ export type Roadmap = {
     title: string
     deps: string[]
     status: string
+    // 예상 소요(선택) — '30m'·'1.5h'·'2d' 처럼 수와 단위 하나. 말단 항목에만 의미가 있음
+    estimate?: string
   }[]
 }
 type Item = Roadmap['items'][number]
 
 const kDefaultStatuses = { done: '완료', doing: '진행', waiting: '대기', hold: '보류', decision: '결정 필요' }
+type Statuses = typeof kDefaultStatuses
 const kMaxCell = 140
 
 // 설정 파일 검사 — 잘못된 곳을 문장으로 돌려줌(빈 배열이면 정상)
@@ -201,24 +205,46 @@ function effectiveDeps(item: Item, byId: Map<string, Item>): string[] {
   return out
 }
 
-export function summarizeRoadmap(rm: Roadmap, src: Pick<RoadmapSource, 'statuses' | 'stageTracks'> = {}) {
-  const st = { ...kDefaultStatuses, ...src.statuses }
-  const byId = new Map(rm.items.map(i => [i.id, i]))
-  const startable = (i: Item) => {
-    if (i.status !== st.waiting) {
-      return false
-    }
-    if (effectiveDeps(i, byId).some(d => byId.get(d)?.status !== st.done)) {
-      return false
-    }
-    const p = i.parent ? byId.get(i.parent) : undefined
-    return !(p && (p.status === st.hold || p.status === st.decision))
+function resolveStatuses(src: Pick<RoadmapSource, 'statuses'>): Statuses {
+  return { ...kDefaultStatuses, ...src.statuses }
+}
+
+// 대기 상태이고 (물려받은 것 포함) 선행이 모두 완료, 상위가 보류·결정 필요가 아님
+function isStartable(i: Item, st: Statuses, byId: Map<string, Item>): boolean {
+  if (i.status !== st.waiting) {
+    return false
   }
-  const parents = new Set(rm.items.filter(i => i.parent).map(i => i.parent as string))
-  const leaves = rm.items.filter(i => !parents.has(i.id))
+  if (effectiveDeps(i, byId).some(d => byId.get(d)?.status !== st.done)) {
+    return false
+  }
+  const p = i.parent ? byId.get(i.parent) : undefined
+  return !(p && (p.status === st.hold || p.status === st.decision))
+}
+
+// '다음 착수 가능' — 착수 가능하고 상위가 없거나 상위가 진행 중. 현재 단계 요약(nextUp)과 남은 작업 표(next)가 같이 씀
+function isNextUp(i: Item, st: Statuses, byId: Map<string, Item>): boolean {
+  return isStartable(i, st, byId) && (!i.parent || byId.get(i.parent)?.status === st.doing)
+}
+
+function parentIds(rm: Roadmap): Set<string> {
+  return new Set(rm.items.filter(i => i.parent).map(i => i.parent as string))
+}
+
+// 말단 항목(자식이 없는 항목) — 트랙 진행률과 남은 작업의 공통 기준
+function leafItems(rm: Roadmap): Item[] {
+  const parents = parentIds(rm)
+  return rm.items.filter(i => !parents.has(i.id))
+}
+
+export function summarizeRoadmap(rm: Roadmap, src: Pick<RoadmapSource, 'statuses' | 'stageTracks'> = {}) {
+  const st = resolveStatuses(src)
+  const byId = new Map(rm.items.map(i => [i.id, i]))
+  const startable = (i: Item) => isStartable(i, st, byId)
+  const leaves = leafItems(rm)
   const tracks: TrackRow[] = rm.tracks.map(t => {
     const lv = leaves.filter(i => i.track === t.key)
     return {
+      key: t.key,
       name: t.name,
       done: lv.filter(i => i.status === st.done).length,
       total: lv.length,
@@ -226,9 +252,7 @@ export function summarizeRoadmap(rm: Roadmap, src: Pick<RoadmapSource, 'statuses
     }
   })
   const doing = rm.items.filter(i => i.status === st.doing && !i.parent).map(i => i.id)
-  const nextUp = rm.items
-    .filter(i => startable(i) && (!i.parent || byId.get(i.parent)?.status === st.doing))
-    .map(i => i.id)
+  const nextUp = rm.items.filter(i => isNextUp(i, st, byId)).map(i => i.id)
   const keys = src.stageTracks?.length ? src.stageTracks : rm.tracks.map(t => t.key)
   const top = rm.items.filter(i => !i.parent && keys.includes(i.track))
   const current = top.find(i => i.status === st.doing) ?? top.find(startable)
@@ -240,6 +264,54 @@ export function summarizeRoadmap(rm: Roadmap, src: Pick<RoadmapSource, 'statuses
     : '착수 가능한 단계 없음'
   const items: ItemSnap[] = rm.items.map(i => ({ id: i.id, title: clip(i.title, 60), status: i.status, parent: i.parent ?? null }))
   return { asOf: rm.as_of ?? '-', tracks, stages, doing, nextUp, currentStage, items }
+}
+
+const kReadinessOrder: Record<Readiness, number> = { doing: 0, next: 1, other: 2, blocked: 3 }
+
+function readinessOf(i: Item, st: Statuses, byId: Map<string, Item>): Readiness {
+  if (i.status === st.doing) {
+    return 'doing'
+  }
+  if (isNextUp(i, st, byId)) {
+    return 'next'
+  }
+  return i.status === st.hold || i.status === st.decision ? 'blocked' : 'other'
+}
+
+// 손으로 쓴 JSON 이라 문자열이 아닐 수 있음 — 던지지 않고 문자열로 바꿔 해석 불가로 보이게 함
+function estimateText(i: Item): string {
+  const raw: unknown = i.estimate
+  return raw === undefined || raw === null ? '' : String(raw).trim()
+}
+
+// 남은 작업 — 완료가 아닌 말단 항목. 진행 → 착수 가능 → 그 밖 → 보류·결정 필요, 같은 묶음은 원래 순서.
+// 상위(자식 있는) 항목의 estimate 는 하위와 이중으로 세지 않도록 무시하고 경고로 알림
+export function remainingWork(
+  rm: Roadmap,
+  src: Pick<RoadmapSource, 'statuses'> = {},
+): { rows: RemainingRow[]; notes: string[] } {
+  const st = resolveStatuses(src)
+  const byId = new Map(rm.items.map(i => [i.id, i]))
+  const parents = parentIds(rm)
+  const notes = rm.items
+    .filter(i => parents.has(i.id) && estimateText(i) !== '')
+    .map(i => `상위 항목 estimate 무시: ${i.id}`)
+  const rows = leafItems(rm)
+    .filter(i => i.status !== st.done)
+    .map((i): RemainingRow => {
+      const estimate = estimateText(i)
+      return {
+        id: i.id,
+        title: clip(i.title, 70),
+        status: i.status,
+        readiness: readinessOf(i, st, byId),
+        track: i.track,
+        estimate,
+        minutes: parseEstimate(estimate),
+      }
+    })
+    .sort((a, b) => kReadinessOrder[a.readiness] - kReadinessOrder[b.readiness])
+  return { rows, notes }
 }
 
 // ---- 결정 표 ----
@@ -329,6 +401,8 @@ export async function buildBoard(
     loadedAt,
     warnings,
     items: [],
+    remaining: [],
+    notes: [],
     sourceRows: {},
   }
   const cache = new Map<string, string | null>()
@@ -348,7 +422,12 @@ export async function buildBoard(
     const text = await load(config.roadmap.file)
     if (text !== null) {
       try {
-        Object.assign(board, summarizeRoadmap(parseRoadmap(text, config.roadmap), config.roadmap))
+        const rm = parseRoadmap(text, config.roadmap)
+        Object.assign(board, summarizeRoadmap(rm, config.roadmap))
+        const rest = remainingWork(rm, config.roadmap)
+        board.remaining = rest.rows
+        // warnings 에 넣으면 '일부 소스를 읽지 못함' 으로 취급돼 변경 비교·알림이 멈춤 — 데이터 형식 주의는 notes 로
+        board.notes.push(...rest.notes)
         board.sourceRows[`로드맵 ${config.roadmap.file}`] = board.items.length
       } catch (err) {
         warnings.push(err instanceof Error ? err.message : String(err))
