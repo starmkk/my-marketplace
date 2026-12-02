@@ -25,7 +25,7 @@
 
 ## dev-helper-plugin
 
-개발 워크플로우 자동화 스킬 9종을 제공합니다.
+개발 워크플로우 자동화 스킬 10종을 제공합니다.
 
 ### 설치
 
@@ -46,6 +46,7 @@
 | `notion-issue` | 요청한 이슈를 Notion 「Claude Code 리포트」 이슈 DB 에 배경·근거·완료 조건과 함께 등록하고, 작업 시 상태(백로그·진행중·보류·완료)·진행 기록 갱신(관련 리포트 🔵 진행중 연동) — "이슈 등록해줘: …" 또는 `/dev-helper-plugin:notion-issue` |
 | `port-metrics` | PT→MNN 포팅 5단계(PT·pymnn·C++ CLI·단말 CLI·단말 앱) 공통 측정 지표 — 임계 동결·체크리스트·판정·표준 리포트 생성(`skills/port-metrics/scripts/make_report.py`) |
 | `update-plugins` | 원본 미push 커밋 점검(확인 후 gh push) 뒤 vibe-coding-tools plugin 을 호스트에서 갱신하고 claude-insights `--sync-env` 로 voiceguard 컨테이너 user scope 에, `/workspace` project scope 는 직접 반영 — 결과 표(이전·이후·scope·조치) |
+| `session-coordinator` | 한 조율 세션이 여러 Claude Code 세션(tmux pane)을 감시·중계·자동 재개 — 컨텍스트 % 판독·70% handoff 통지·[준비됨] 조건 검사 뒤 `/clear`·2단계·§10 주입, 빌드·측정 보호 구간 보류·해제, 병합 대조, 작업 세션 쪽 [준비됨] 규약(`scripts/coordinator.py snapshot\|check\|extract`) |
 
 ---
 
@@ -210,6 +211,25 @@ python3 $S report results.json -o report.md     # rc 0 = 전부 pass
 - "MNN 결과가 PT 와 안 맞음", "어느 단계에서 틀어졌나"
 
 **관련 스킬:** `device-settings` (단말 설정 기록·복원), on-device-ai-plugin `mnn` (MNN API·변환·빌드)·`mnn-source-inspector` 에이전트
+
+### session-coordinator
+
+같은 호스트에서 여러 Claude Code 세션(worktree 마다 tmux pane 1개)을 돌릴 때, 한 「조율 세션」이 나머지를 감시·중계·자동 재개하는 규약입니다. 세션은 자기 컨텍스트 % 를 못 보고 모델은 `/clear` 를 스스로 칠 수 없으므로, 조율 세션이 상태줄을 읽어 70% 에서 handoff 를 통지하고, 작업 세션이 경계에서 handoff 를 쓰고 `[준비됨]` 을 보내면 조건을 확인한 뒤 tmux 로 `/clear` → 2단계 명령 → handoff §10 프롬프트를 입력해 같은 창에서 이어 가게 합니다. 측정·빌드 같은 보호 구간의 보류·해제 짝, 빌드 차례, 병합 요청·대조, 다른 창 사용자 결정의 원문 확인도 다룹니다. 프로젝트 고유 값(세션·pane·2단계·보호 규칙)은 세션 대장 JSON 에 둡니다.
+
+```bash
+S=skills/session-coordinator/scripts/coordinator.py
+python3 $S snapshot --registry session-registry.json                 # 세션마다 %·대화 상자·입력란·상태·effort·마지막 응답
+python3 $S check --registry session-registry.json --session app --expect-head <sha>   # 주입 조건 검사(통과 0·불통과 1)
+python3 $S extract docs/handoffs/<handoff>.md --header "[coord 자동 재개 — 사용자 상시 승인 …]" -o resume.txt
+```
+
+스크립트는 판독·검사만 하고 tmux 입력은 보내지 않습니다(판단과 입력은 SKILL.md 절차대로 조율 세션이 함). 판독하지 못한 값은 모두 불통과이고, pane 의 claude cwd 가 대장과 다르면(낡은 pane id) 거부합니다.
+
+**트리거 표현:**
+- "세션 감시", "여러 세션 관리", "조율 세션", "자동 재개", "[준비됨]", "70% 통지"
+- "다음 경계에서 handoff"(작업 세션이 통지를 받았을 때), "빌드 차례", "gradle 보류·해제", "세션 대장"
+
+**관련 스킬:** `project-handoff` (handoff 작성·§10 프롬프트), `model-profile` (재개 2단계)
 
 ---
 

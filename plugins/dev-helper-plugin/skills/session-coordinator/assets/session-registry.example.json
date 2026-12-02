@@ -1,0 +1,35 @@
+{
+  "coordinator": "myproj-coord",
+  "approved": "",
+  "thresholds": {"notify_pct": 70, "remind_pct": 85, "defer_max_pct": 50},
+  "sessions": [
+    {
+      "name": "myproj-app",
+      "pane": "%2",
+      "worktree": "/home/me/work/myproj-app",
+      "step2": "/dev-helper-plugin:model-profile opus",
+      "notes": "앱 UI — gradle 차례 대상, 단말 A 전용"
+    },
+    {
+      "name": "myproj-perf",
+      "pane": "%1",
+      "worktree": "/home/me/work/myproj-perf",
+      "step2": "/effort high",
+      "notes": "장기 측정 — 측정 프로세스가 돌면 [준비됨] 없음"
+    },
+    {
+      "name": "myproj-demo",
+      "pane": "%20",
+      "worktree": "/home/me/work/myproj-demo",
+      "cwd": "/home/me/work/myproj",
+      "step2": null,
+      "notes": "claude 는 main 트리에서 떴고 절대 경로로 전용 worktree 에서 일함 — 신원은 cwd 로"
+    }
+  ],
+  "forbidden_cmdline_patterns": ["run_*.sh"],
+  "allow_cmdline_patterns": [],
+  "protections": [
+    "측정 캠페인 중 다른 세션 중지 요청 금지 — 측정 하네스가 스스로 빈 틈을 기다림",
+    "무거운 빌드는 한 번에 하나, 가용 메모리 12 GiB 이상, 공용 빌드 데몬 내리지 않음"
+  ]
+}
