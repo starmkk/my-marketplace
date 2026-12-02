@@ -20,6 +20,13 @@ def assistant(text: str, ts: str = "2026-12-02T00:40:00.000Z") -> str:
     return json.dumps({"type": "assistant", "timestamp": ts, "message": msg})
 
 
+def compact(ts: str, trigger: str) -> str:
+    meta = {"trigger": trigger, "preTokens": 300000, "postTokens": 24000}
+    return json.dumps(
+        {"type": "system", "subtype": "compact_boundary", "timestamp": ts, "compactMetadata": meta}
+    )
+
+
 EFFORT = (
     "<command-message>effort</command-message>\n<command-name>/effort</command-name>\n"
     "<command-args>{}</command-args>"
@@ -52,6 +59,22 @@ class SummarizeJsonlTest(unittest.TestCase):
         lines = [assistant("정상"), "{깨진 줄", "", tool_only]
         s = claude_files.summarize_jsonl(lines)
         self.assertEqual(s.last_text, "정상")
+
+    def test_f7_last_compact_boundary_time_and_trigger(self) -> None:
+        lines = [
+            compact("2026-12-01T20:32:15Z", "auto"),
+            assistant("압축 뒤 응답"),
+            compact("2026-12-02T00:57:31Z", "manual"),
+        ]
+        s = claude_files.summarize_jsonl(lines)
+        expected = datetime(2026, 12, 2, 0, 57, 31, tzinfo=timezone.utc).astimezone()
+        self.assertEqual((s.last_compact, s.compact_trigger), (expected, "manual"))
+
+    def test_f8_local_command_without_compact_has_no_compact(self) -> None:
+        reload = user_text("<command-name>/reload-plugins</command-name>")
+        s = claude_files.summarize_jsonl([assistant("응답"), reload])
+        self.assertIsNone(s.last_compact)
+        self.assertIsNone(s.compact_trigger)
 
 
 class PathsTest(unittest.TestCase):

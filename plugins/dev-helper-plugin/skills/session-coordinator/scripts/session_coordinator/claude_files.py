@@ -31,6 +31,8 @@ class JsonlSummary:
     last_text: str
     last_time: datetime | None
     effort: str | None
+    last_compact: datetime | None = None  # 마지막 compact_boundary 시각(현지)
+    compact_trigger: str | None = None  # auto · manual
 
 
 def _home(home: Path | None) -> Path:
@@ -86,12 +88,15 @@ def _local_time(stamp: object) -> datetime | None:
 
 
 def summarize_jsonl(lines: Iterable[str]) -> JsonlSummary:
-    """마지막 assistant 텍스트·시각(현지), 마지막 실제 `/effort` 명령 인자.
+    """마지막 assistant 텍스트·시각(현지), 마지막 실제 `/effort` 명령 인자, 마지막 압축 경계.
 
     effort 는 명령 항목(command-name 태그)으로만 판정 — 본문에 「/effort ultracode」 글자가
-    있어도 세지 않음.
+    있어도 세지 않음. 압축은 `system/compact_boundary` 항목으로만 판정 — 로컬 명령
+    (/reload-plugins 등) 뒤 상태줄 % 가 0 으로 보이는 것과 구분.
     """
     last_text, last_time, effort = "", None, None
+    last_compact: datetime | None = None
+    compact_trigger: str | None = None
     for line in lines:
         try:
             rec = json.loads(line)
@@ -101,7 +106,11 @@ def summarize_jsonl(lines: Iterable[str]) -> JsonlSummary:
             continue
         message = rec.get("message")
         content = message.get("content") if isinstance(message, dict) else None
-        if (
+        if rec.get("type") == "system" and rec.get("subtype") == "compact_boundary":
+            last_compact = _local_time(rec.get("timestamp"))
+            meta = rec.get("compactMetadata")
+            compact_trigger = str(meta.get("trigger")) if isinstance(meta, dict) else None
+        elif (
             rec.get("type") == "user"
             and isinstance(content, str)
             and _EFFORT_NAME_RE.search(content)
@@ -113,7 +122,13 @@ def summarize_jsonl(lines: Iterable[str]) -> JsonlSummary:
             if text:
                 last_text = " ".join(text.split())[:SUMMARY_CHARS]
                 last_time = _local_time(rec.get("timestamp"))
-    return JsonlSummary(last_text=last_text, last_time=last_time, effort=effort)
+    return JsonlSummary(
+        last_text=last_text,
+        last_time=last_time,
+        effort=effort,
+        last_compact=last_compact,
+        compact_trigger=compact_trigger,
+    )
 
 
 def read_jsonl_summary(info: SessionInfo, home: Path | None = None) -> JsonlSummary | None:

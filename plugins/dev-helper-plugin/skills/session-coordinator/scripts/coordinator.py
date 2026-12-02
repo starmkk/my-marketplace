@@ -103,10 +103,14 @@ def cmd_snapshot(reg: Registry) -> int:
         when = summary.last_time.strftime("%H:%M") if summary and summary.last_time else "-"
         state = f"{info.status} {info.session_id[:8]}" if info else "CLAUDE 없음"
         effort = "?" if summary is None else (summary.effort or "기본")
+        compacted = ""
+        if summary and summary.last_compact:
+            stamp = summary.last_compact.strftime("%m-%d %H:%M:%S")
+            compacted = f" 압축={stamp}({summary.compact_trigger or '?'})"
         print(
             f"{entry.pane} {entry.name} {pct if pct is not None else '?'}%{flag} "
             f"| dlg={int(screen.has_dialog(raw))} lim={int(screen.has_usage_limit(raw))} "
-            f"input={screen.input_state(raw)} | {state} effort={effort} "
+            f"input={screen.input_state(raw)} | {state} effort={effort}{compacted} "
             f"{when} | {summary.last_text if summary else ''}"
         )
     return 0
