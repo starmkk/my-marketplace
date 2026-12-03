@@ -146,6 +146,14 @@ def _section(title: str, items: Sequence[Item]) -> list[str]:
     return lines + _table(_ITEM_HEAD, _item_rows(items))
 
 
+def _generator_lines(model: ReportModel) -> list[str]:
+    """§0 생성기 결속 줄(동결 파일에 generator 키가 있을 때만)."""
+    if model.generator is None:
+        return []
+    version, sha = model.generator
+    return [f"- 생성기: {version} (sha256 {sha[:12]}) — 동결 결속 일치"]
+
+
 def render_report(model: ReportModel) -> str:
     """리포트 모델 → Markdown(절 0~9)."""
     measured = [i for i in model.items if i.kind != "missing"]
@@ -170,12 +178,15 @@ def render_report(model: ReportModel) -> str:
         f"{', '.join(scope['model_types']) or '-'} / 입력 {scope['input_kind']}",
         f"- 임계 동결: {model.frozen_at or '미동결(전 판정 not_established)'}",
         f"- 임계 파일: `{model.thresholds_path or '-'}`",
+        *_generator_lines(model),
         f"- thresholds sha256: `{model.thresholds_sha}`",
         "- 유효성 한도: "
         + ", ".join(f"{k} = {_fmt(v)}" for k, v in model.validity.items()),
         f"- 카탈로그 기본 규칙과 다른 규칙: {len(model.rule_deviations)} 건",
     ]
     lines += [f"  - {_cell(text)}" for text in model.rule_deviations]
+    if model.excluded is not None:
+        lines.append(f"- 제외 회차 {len(model.excluded)} 건(부록 A)")
     lines.append("")
     lines += _table(("상태", "건수"), model.counts.items())
     lines += _summary_problem_lines(model)
@@ -283,7 +294,21 @@ def render_report(model: ReportModel) -> str:
         ]
     else:
         lines.append("- 없음")
+    lines += _appendix_lines(model)
     return "\n".join(lines) + "\n"
+
+
+def _appendix_lines(model: ReportModel) -> list[str]:
+    """부록 A·B(results 에 excluded·errata 키가 있을 때만 — 판정·집계 무영향)."""
+    lines: list[str] = []
+    if model.excluded is not None:
+        lines += ["", "## 부록 A. 제외 회차", ""]
+        lines += _table(("회차", "코드", "증거"), model.excluded)
+    if model.errata is not None:
+        lines += ["", "## 부록 B. 동결 사유 정정(판정 불변)", ""]
+        head = ("규칙", "필드", "원문", "정정", "기록 시각", "승인 근거")
+        lines += _table(head, model.errata)
+    return lines
 
 
 def _level(spec: MetricSpec) -> str:
@@ -352,6 +377,9 @@ def render_checklist(catalog: Catalog, thresholds: Mapping[str, Any]) -> str:
     if reqs.abba:
         lines += ["", "## ABBA(같은 세션 3 쌍 이상, AB·BA 둘 다)", ""]
         limits = thresholds.get("abba_limits_pct", {})
+        frozen_pairs = thresholds["validity"].get("abba_pairs")
+        if frozen_pairs is not None:
+            lines += [f"- 쌍 수 = {frozen_pairs}(동결) — 모든 블록(대상·잡음)이 정확히 이 수", ""]
         abba_rows = [
             (f"- [ ] `{m}`", catalog.get(m).name, _fmt(limits.get(m)))
             for m in reqs.abba
@@ -371,6 +399,14 @@ def render_checklist(catalog: Catalog, thresholds: Mapping[str, Any]) -> str:
             todo.append(f"- [ ] {label}: noise_floor 기입(convert)")
     lines += ["", "## 동결 전 기입할 임계", ""]
     lines += todo or ["- 없음"]
+    remeasure = thresholds.get("remeasure")
+    if remeasure is not None:
+        lines += ["", "## 재측정 사유 코드(동결)", ""]
+        lines += [
+            f"- 허용 코드: {', '.join(remeasure['codes']) or '-'}",
+            f"- 역할당 재측정 상한: {remeasure['max_per_role']}",
+            "- superseded_reason 은 `<코드>`·`<코드>: …`·`D(<id>): …` 꼴",
+        ]
     expected = [r for r in thresholds.get("rules", []) if "expected_fail" in r]
     if expected:
         # 예상 fail 은 측정 전에만 등록(측정 뒤 추가 = 사후 완화) — 매번 드러냄

@@ -199,11 +199,20 @@ claude-insights(리포트 v3)가 Notion 「Claude Code 리포트」 DB 에 게�
 **사용 예시:**
 ```shell
 S=skills/port-metrics/scripts/make_report.py
-python3 $S init-thresholds --stages S1,S2,S3,S4,S5 --purposes convert,ship \
-  --model-types streaming --input-kind audio   # → experiments/port-metrics/thresholds.json (기존 파일이 있으면 거부)
-python3 $S checklist -o checklist.md            # 측정 전 필수 지표 확인(--thresholds 생략 = 기본 위치)
-python3 $S report results.json -o report.md     # rc 0 = 전부 pass
+python3 $S init-thresholds --campaign kor --stages S1,S2,S3,S4,S5 --purposes convert,ship \
+  --model-types streaming --input-kind audio   # → experiments/port-metrics/kor/thresholds.json + 생성기 사본 generator/
+G=experiments/port-metrics/kor/generator/scripts/make_report.py   # 동결 뒤 명령은 이 사본으로(판본 고정)
+python3 $G checklist -o checklist.md            # 측정 전 필수 지표 확인(후보가 하나면 --campaign 생략 가능, 2개 이상이면 rc 2)
+python3 skills/port-metrics/scripts/pm_plan.py estimate --plan campaign.json --campaign kor   # 단말 시간·필요한 하네스 기능 추정
+python3 $G preflight --campaign kor             # 패스 시작 전마다 rc 0(동결·생성기 결속·HEAD 대조·git_dirty)
+python3 $G report results.json --campaign kor -o report.md     # rc 0 = 전부 pass(사전 등록 예상 fail 포함)
 ```
+
+1.0.37 부터 `init-thresholds` 는 동결 파일 옆에 생성기 사본(`generator/`)과 그 목록 sha(`generator` 키)를 남깁니다. 동결 뒤에는 사본으로 실행하므로 스킬 판본이 바뀌어도 동결 판본 그대로 리포트가 재현되고, 실행 생성기가 동결 기록과 다르면 rc 2 로 멈춥니다. 판본별 영향(하네스 변경·재동결·재측정)은 `references/version-impact.md` 에 있습니다.
+
+**참조 단말 실행기:** `scripts/pm_run.py pass --plan pass.json --out <git 무시 폴더> --serial <S>` 가 단말 패스 1개를 preflight → 신원 수집 → 시작 열 판정 → adb 세션에서 분리 발사 → 폴링 회수까지 합니다. 회차 중 열 정지·재개(45/38 °C, 상한 1800 s)는 단말 셸 `scripts/device/pm_detach.sh` 가 맡고, 측정 대상에는 STOP·CONT 외 신호를 보내지 않습니다. 종료 코드 0 = 회수 완료, 4 = 시작 안 함(회차 아님), 5 = 미회수·재부팅(사유 코드 대상)입니다. 패스 순서·재측정은 프로젝트 래퍼 몫이며, 단말 셸 동작은 1회 실기 스모크로 확인해야 합니다(`references/device-runner.md`).
+
+**pm_kit:** `scripts/pm_kit/` 은 조립 보조 라이브러리입니다 — `facts`(실행기 산출 폴더 → 패스 사실), `reasons`(닫힌 사유 코드 R1~R7·D·`warmup`·`target_fail` 을 원자료에서 기계 도출), `estimate`(캠페인 비용·ABBA 순서), `noise`(A↔A 쌍 수 사전 산정 — `pm_plan.py noise`). 판정(pass/fail)은 하지 않고 생성기만 판정하며, 생성기는 `pm_kit` 을 import 하지 않습니다(`references/assembly.md`).
 
 **트리거 표현:**
 - "측정 지표", "성능 지표", "측정 계획", "PT vs MNN", "parity"

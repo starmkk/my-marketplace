@@ -32,14 +32,39 @@
 
 ## 3. 동결 절차
 
-1. `make_report.py init-thresholds --stages ... --purposes ... --model-types ... --input-kind ...` → 기본 위치 `experiments/port-metrics/thresholds.json`(프로젝트 루트 기준, `-o <경로>` 로 바꾸면 프로젝트 CLAUDE.md 에 포인터 1 줄, `-o -` = stdout)
+1. `make_report.py init-thresholds --stages ... --purposes ... --model-types ... --input-kind ...` → 기본 위치 `experiments/port-metrics/thresholds.json`(프로젝트 루트 기준, `-o <경로>` 로 바꾸면 프로젝트 CLAUDE.md 에 포인터 1 줄, `-o -` = stdout). 캠페인이 둘 이상이면 `--campaign <이름>`(§3.1). 옆에 생성기 사본 `generator/` 생성(§3.2)
 2. `limit: null` 항목을 KPI·잡음 바닥으로 채우고 `reason` 기입. 기록만 할 항목은 `op: "record"` 로 명시(규칙 삭제 금지 — 판정 지표에 규칙이 없으면 not_established)
 3. §2 잡음 바닥을 측정해 `noise_floor`·`noise_source` 기입
-4. `frozen_at` 에 현재 시각(ISO 8601, 타임존 포함) 기록 → 프로젝트 저장소에 커밋
-5. `make_report.py checklist` 로 측정할 지표·원자료 키 목록 확인(`--thresholds` 생략 = 기본 위치)
-6. 측정 하네스가 회차마다 `identity.thresholds_sha256 = sha256(동결 파일)` 과 `started_at` 을 기록
+4. 선택 키를 쓰면 이때 기입: `validity.abba_pairs`(§7.1 산정 결과)·`remeasure`(measurement-control.md §8)
+5. 사본의 `make_report.py checklist` 로 측정할 지표·원자료 키 목록 확인(`--thresholds`·`--campaign` 생략 = 후보가 하나일 때 그 파일) → `pm_plan.py estimate` 로 단말 시간 확인.
+   둘 다 `frozen_at` 전에 실행됨 — 비용이 크면 이 단계에서 범위(stage·반복·manifest)를 줄여 `--force` 로 다시 만들고 1 부터 반복(통제를 줄여 맞추지 않음)
+6. 추정을 본 뒤 `frozen_at` 에 현재 시각(ISO 8601, 타임존 포함) 기록 → 동결 파일과 `generator/` 사본을 프로젝트 저장소에 함께 커밋
+7. 측정 하네스가 패스마다 `preflight` rc 0 을 확인하고, 회차마다 `identity.thresholds_sha256 = sha256(동결 파일)` 과 `started_at` 을 기록
 
 - 재동결: 동결 파일이 이미 있으면 `init-thresholds` 는 rc 2 로 거부함(새 세션이 실수로 다시 만들어 덮어쓰는 사고 방지). 범위·임계를 바꿔야 하면 사용자 승인 후 `--force` 로 다시 만들고 커밋 — 이전 판본은 `thresholds.json.<N>.bak`(번호 증가)·git 이력에 남고, 이전 회차는 sha 불일치로 invalid 이므로 재측정. 사용한 파일의 절대 경로는 stderr 와 리포트 §0 `임계 파일` 줄에 표시됨
+
+### 3.1 캠페인 위치·후보 해석(1.0.37)
+
+- `init-thresholds --campaign <이름>` → `experiments/port-metrics/<이름>/thresholds.json`(+ 그 옆 `generator/`). 이름 = `[a-z0-9][a-z0-9-]*`,
+  `generator` 로 시작하는 이름 거부(사본 폴더와 겹침), `-o` 와 함께 쓰면 rc 2
+- `checklist`·`report`·`preflight`·`pm_plan.py` 의 `--campaign <이름>` = 그 경로의 `--thresholds` 축약(둘 다 주면 rc 2)
+- 둘 다 생략하면 후보 = `experiments/port-metrics/thresholds.json` ∪ `experiments/port-metrics/*/thresholds.json`(`._*`·`*.bak`·`generator*` 폴더 제외)
+  - 0개 = rc 2(기본 위치에 없음) / 1개 = 그 파일 / **2개 이상 = rc 2**(후보 나열 — `--thresholds`·`--campaign` 요구)
+  - 동결 파일이 2벌(예: 영어 `ship`·한국어 `regress`)이면 캠페인 폴더로 나누고 명령마다 `--campaign` 명시. `experiments/port-metrics-<x>/` 같은 형제 폴더는 탐색하지 않음(`--thresholds` 명시)
+
+### 3.2 생성기 결속·사본(1.0.37)
+
+- `init-thresholds` 는 `generator = {skill_version, files_sha256, method: "listing-v1"}` 를 항상 기입하고, 파일 옆 **`generator/`** 에 생성기 사본
+  (`scripts/make_report.py`·`scripts/port_metrics/*.py`·`assets/catalog.json`)을 남김. `-o -`(stdout)는 사본을 만들지 않음(stderr 알림)
+  - 동결 파일 없이 `generator/` 만 있으면 rc 2(잔재 덮어쓰기 금지)
+  - `--force` 재동결: 이전 동결 파일 → `thresholds.json.<N>.bak`, 이전 사본 → **`generator.<N>.bak/`**(같은 번호) — 이전 동결로 낸 리포트를 그 판본으로 재현
+- 사본은 동결 파일과 **함께 커밋**. 동결 뒤 `checklist`·`report`·`preflight` 는 사본으로 실행: `python3 <동결 폴더>/generator/scripts/make_report.py …`
+- 대조: `generator` 키가 있고 `files_sha256` ≠ 실행 중 생성기 sha → **rc 2**(리포트 미생성, 우회 플래그 없음 — 메시지에 사본 경로). 키가 없는 옛 동결본은 대조 없이
+  stderr `생성기 결속: 미기록` 만. 일치하면 리포트 §0 에 `생성기: <판본> (sha256 <앞 12자>) — 동결 결속 일치` 1줄
+- 프로젝트 lint·형식 도구에서 `**/port-metrics/**/generator*/` 를 제외 — 도구가 사본을 고치면 sha 불일치(preflight F3 가 잡음)
+- `pm_kit`·`pm_run.py`·`pm_plan.py` 는 사본에 없음(생성기 sha 범위 밖 — 설치본을 씀). 판본별 sha 와 영향 = version-impact.md
+
+### 3.3 규칙 겹침·한계
 
 - 겹치는 규칙(같은 지표에 when 이 겹침)은 형식 오류(rc 2) — 좁은 규칙을 추가해 특정 문맥만 완화하는 길을 막음
 - 한계: 동결 파일과 frozen_at 을 고의로 다시 쓰는 변조는 막지 못함. 이 장치는 **실수와 순서 위반**(측정 후 동결·다른 판본 임계로 판정)을 잡는 것임 → 동결 파일은 측정 전에 커밋해 git 이력을 근거로 둠
@@ -96,3 +121,16 @@
   - 한계: 쌍별 Δ 중앙값의 부호 양쪽만 막고 쌍별 산포는 막지 못함 — 잡음 pass 는 "잡음 중앙값이 허용폭 안"까지만 뜻함
 - 시작 온도 대역: 상한(`start_battery_max_c`)만 두면 차가운 시작(클럭 상한 구간이 긺)과 따뜻한 시작이 한 블록에 섞임 → `validity.abba_start_battery_min_c` 로
   ABBA 참조 회차의 하한을 동결(예: [32.0, 33.0] °C). 미만 = 그 블록 invalid
+
+### 7.1 A↔A 쌍 수 사전 산정(1.0.37)
+
+- 문제: 3쌍 중앙값은 허용폭 경계에서 방향별로 갈림(eng: 같은 빌드 A↔A +5.0014 % fail · −4.763 % pass) — 미확립 뒤엔 출구가 없음
+- 절차(동결 전)
+  1. 같은 빌드 A↔A 파일럿 ≥ 6쌍을 판정용과 같은 pacing·시작 대역으로 재고 쌍별 Δ% 를 1줄 1값 파일로
+  2. `python3 <스킬>/scripts/pm_plan.py noise --deltas <파일> --metric <ID> [--thresholds 초안 | --campaign N | --limit-pct L] [--confidence 0.95]`
+     → k ∈ {3, 5, 7, 9, 11} 마다 「\|k쌍 중앙값\| ≤ 허용폭」 성립 확률(경험 분포 순서 통계 — 난수 없음)과 신뢰 수준을 채우는 최소 k
+  3. rc 0 = 최소 k 를 `validity.abba_pairs` 에 동결(근거 = 산정 표 경로를 관련 규칙 `reason`·계획서에 인용) / rc 1 = **허용폭 부족**(어느 k 도 미달) →
+     동결 전에 허용폭을 넓히거나 그 지표를 `op: "record"` 로 / rc 2 = 파일럿 6쌍 미만·허용폭 없음
+- `pm_plan.py noise` 는 판정 도구가 아님. 파일럿 경험 분포에 기대므로 세션 간 산포 차는 못 잡음
+- **미확립이 나오면 = 사용자 승인 뒤 재동결(쌍 수·허용폭 재결정) + 재측정**. 확장 쌍·조건부 재판정 규칙은 1.0.37 범위 밖(미확립 → 재동결로 결정)
+- `validity.abba_pairs` 가 든 동결본은 1.0.36 이하 생성기에서 rc 2 — 사본으로 실행하면 무관

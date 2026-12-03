@@ -1,0 +1,2 @@
+{"run_id": "k5_lost", "stage": "S4", "run_kind": "perf", "pacing": "max", "nonce": "n-k5",
+ "inputs_mode": "per_input", "warmup": false}

@@ -1,0 +1,27 @@
+{
+  "schema": "port-metrics-campaign/1",
+  "campaign": "example",
+  "manifests": {
+    "dev60": {"audio_sec": 8604.0, "n_inputs": 60}
+  },
+  "calibration": {
+    "source": "experiments/2026-11-09-thermal-pilot/report.md",
+    "rtf_max": {"S1": 0.02, "S2": 0.04, "S3": 0.05, "S4": 0.03, "S5": 0.03},
+    "load_sec": 5,
+    "cooldown_sec": {"max": 900, "realtime": 0},
+    "warmup_per_block": [0, 4],
+    "warmup_sec": 300
+  },
+  "passes": [
+    {"id": "P1", "stage": "S1", "run_kind": "accuracy", "manifest": "dev60", "repeat": 1, "judged": true},
+    {"id": "P2", "stage": "S3", "run_kind": "accuracy", "manifest": "dev60", "repeat": 1, "judged": true},
+    {"id": "P3", "stage": "S4", "run_kind": "perf", "pacing": "max", "manifest": "dev60",
+     "repeat": 1, "judged": true, "abba": {"block": "abba_s4_patch", "pairs": 3, "noise": false}},
+    {"id": "P4", "stage": "S4", "run_kind": "sampler", "manifest": "dev60", "repeat": 1, "judged": true},
+    {"id": "P5", "stage": "S5", "run_kind": "perf", "pacing": "realtime", "manifest": "dev60",
+     "repeat": 1, "judged": true},
+    {"id": "P6", "stage": "S5", "run_kind": "perf", "pacing": "max", "manifest": "dev60",
+     "repeat": 1, "judged": false}
+  ],
+  "incident_margin_pct": 20
+}

@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""가짜 adb(시험용) — 실제 단말 없이 pm_run.py 를 돌림.
+
+지원: `[-s <serial>] get-state | shell <명령…> | push <host> <단말> | pull <단말> <host>`.
+「단말 루트」는 따로 없음: 시험이 계획의 단말 경로를 임시 폴더 안 절대 경로로 주고, shell 은
+명령을 호스트 sh 로 그대로 실행함(→ pm_detach.sh 가 실제로 돎).
+
+조작 파일 = 환경 변수 FAKE_ADB_CONFIG 의 JSON(없는 키 = 기능 끔):
+- `sh`: shell 명령을 돌릴 인터프리터(기본 sh)
+- `offline`: {"from_call": N, "calls": M} — N 번째 호출부터 M 번은 `device offline`(rc 1).
+  {"after_contains": 문자열, "calls": M} 이면 그 문자열이 든 shell 호출 바로 뒤부터 M 번
+- `intercept`: [{"contains": 문자열, "stdout": 문자열 | [문자열…], "rc": 0}] — shell 명령에
+  문자열이 들어 있으면 실행하지 않고 stdout 을 답함. 목록이면 그 가로채기의 k 번째 호출에 k 번째
+  원소(끝 원소 반복) — boot_id 교체·시작 판정 값 주입용
+호출 기록 = 조작 파일 옆 `calls.jsonl`(1줄 1호출: n·argv·max_arg_bytes·stdin_bytes·offline).
+실제 adb 처럼 stdin 을 끝까지 읽음(호출자가 /dev/null 을 주지 않으면 남은 입력을 삼킴).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+Obj = dict[str, Any]
+
+
+def _load(path: Path) -> list[Obj]:
+    if not path.is_file():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def _shell_text(call: Obj) -> str | None:
+    """호출 기록의 shell 명령 문자열(shell 호출이 아니면 None)."""
+    args = _strip_serial(call["argv"])
+    return " ".join(args[1:]) if args and args[0] == "shell" else None
+
+
+def _strip_serial(argv: list[str]) -> list[str]:
+    return argv[2:] if len(argv) >= 2 and argv[0] == "-s" else argv
+
+
+def _intercept(config: Obj, command: str, earlier: list[Obj]) -> tuple[str, int] | None:
+    for rule in config.get("intercept", []):
+        key = rule["contains"]
+        if key not in command:
+            continue
+        seen = sum(
+            1
+            for call in earlier
+            if not call["offline"] and key in (_shell_text(call) or "")
+        )
+        stdout = rule["stdout"]
+        if isinstance(stdout, list):
+            stdout = stdout[min(seen, len(stdout) - 1)]
+        return stdout, int(rule.get("rc", 0))
+    return None
+
+
+def _copy(src: Path, dst: Path) -> int:
+    if not src.exists():
+        sys.stderr.write(f"adb: error: cannot stat '{src}': No such file or directory\n")
+        return 1
+    if src.is_dir():
+        target = dst / src.name if dst.exists() else dst
+        shutil.copytree(src, target)
+    else:
+        target = dst / src.name if dst.is_dir() else dst
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, target)
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    """가짜 adb 진입점. 종료 코드 반환."""
+    config_path = Path(os.environ["FAKE_ADB_CONFIG"])
+    config: Obj = json.loads(config_path.read_text(encoding="utf-8"))
+    log_path = config_path.with_name("calls.jsonl")
+    earlier = _load(log_path)
+    number = len(earlier) + 1
+    stdin_bytes = 0 if sys.stdin.isatty() else len(sys.stdin.buffer.read())
+    window: Obj = config.get("offline") or {}
+    start: int | None = window.get("from_call")
+    if "after_contains" in window:
+        marks = [c["n"] for c in earlier if window["after_contains"] in (_shell_text(c) or "")]
+        start = marks[0] + 1 if marks else None
+    offline = start is not None and start <= number < start + int(window.get("calls", 0))
+    record: Obj = {
+        "n": number,
+        "argv": argv,
+        "max_arg_bytes": max((len(arg.encode("utf-8")) for arg in argv), default=0),
+        "stdin_bytes": stdin_bytes,
+        "offline": offline,
+    }
+    with log_path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+    if offline:
+        sys.stderr.write("adb: device offline\n")
+        return 1
+    args = _strip_serial(argv)
+    if args == ["get-state"]:
+        sys.stdout.write("device\n")
+        return 0
+    if len(args) >= 2 and args[0] == "shell":
+        command = " ".join(args[1:])
+        answer = _intercept(config, command, earlier)
+        if answer is not None:
+            sys.stdout.write(answer[0])
+            return answer[1]
+        done = subprocess.run(
+            [config.get("sh", "sh"), "-c", command],
+            stdin=subprocess.DEVNULL,
+            check=False,
+        )
+        return done.returncode
+    if len(args) == 3 and args[0] in ("push", "pull"):
+        return _copy(Path(args[1]), Path(args[2]))
+    sys.stderr.write(f"가짜 adb: 지원하지 않는 호출 {argv!r}\n")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

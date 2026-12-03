@@ -1,0 +1,18 @@
+{"schema": "port-metrics-campaign/1", "campaign": "kor",
+ "manifests": {"calls60": {"audio_sec": 8604.0, "n_inputs": 60}},
+ "calibration": {"source": "experiments/2026-12-01-thermal-pilot/report.md",
+                 "rtf_max": {"S1": 0.02, "S3": 0.05, "S4": 0.03, "S5": 0.03},
+                 "load_sec": 5, "cooldown_sec": {"max": 900, "realtime": 0},
+                 "warmup_per_block": [0, 4], "warmup_sec": 300},
+ "passes": [
+  {"id": "K0", "stage": "S1", "run_kind": "accuracy", "manifest": "calls60", "repeat": 1, "judged": true},
+  {"id": "K1", "stage": "S3", "run_kind": "accuracy", "manifest": "calls60", "repeat": 1, "judged": true},
+  {"id": "K2", "stage": "S4", "run_kind": "perf", "pacing": "max", "manifest": "calls60",
+   "repeat": 2, "judged": true},
+  {"id": "K3", "stage": "S5", "run_kind": "perf", "pacing": "realtime", "manifest": "calls60",
+   "repeat": 3, "judged": true},
+  {"id": "K4", "stage": "S5", "run_kind": "perf", "pacing": "realtime", "manifest": "calls60",
+   "repeat": 1, "judged": true, "abba": {"block": "kn4", "pairs": 3, "noise": true}},
+  {"id": "K9", "stage": "S4", "run_kind": "perf", "pacing": "max", "manifest": "calls60",
+   "repeat": 1, "judged": false}],
+ "incident_margin_pct": 20}

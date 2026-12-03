@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -40,9 +41,31 @@ DEFAULT_VALIDITY: dict[str, float] = {
     "sampler_max_gap_ratio": 2.0,
 }
 # validity 선택 키(없으면 그 검사를 하지 않음). 이 밖의 키는 형식 오류
-OPTIONAL_VALIDITY = ("abba_start_battery_min_c",)
+OPTIONAL_VALIDITY = ("abba_start_battery_min_c", "abba_pairs")
 # 예상 fail 을 등록할 수 있는 지표 범주(scope=run 한정) — 목적의 핵심 판정은 덮지 못함
 EXPECTED_FAIL_CATEGORIES = ("SPD", "RES", "PWR", "THM")
+# thresholds 선택 키 generator(동결에 쓴 생성기 판본 결속)의 키·산출 방식
+GENERATOR_KEYS = ("skill_version", "files_sha256", "method")
+GENERATOR_METHODS = ("listing-v1",)
+_SHA256_RE = re.compile(r"[0-9a-f]{64}")
+# 닫힌 재측정 사유 코드(thresholds remeasure.codes 로 부분집합을 고름 — 조건식은 도구 쪽 고정)
+REMEASURE_CODES = ("R1", "R2", "R3", "R4", "R5", "R6", "R7", "D")
+# excluded[] 에만 추가로 허용되는 기록용 코드(재측정 사유 아님)
+EXCLUDED_EXTRA_CODES = ("warmup", "target_fail")
+REMEASURE_KEYS = ("codes", "max_per_role")
+EXCLUDED_KEYS = ("run_id", "code", "evidence")
+# 정오표로 정정할 수 있는 규칙 필드(사유 문구만 — 판정 필드는 재동결 대상)
+ERRATA_FIELDS = ("reason", "expected_fail", "noise_source")
+ERRATA_KEYS = ("metric", "when", "field", "correction", "recorded_at", "approved_by")
+# superseded_reason 꼴: `<코드>` · `<코드>: …` · `D(<id>)` · `D(<id>): …`(D 는 원인 회차 id 필수)
+_REASON_RE = re.compile(r"(?P<code>[A-Za-z0-9_]+)(?P<ref>\([^()]+\))?(?:: .+)?", re.DOTALL)
+# ABBA 쪽 동질성에 더 보는 신원 키(그 쪽 회차에 있는 값끼리만 비교)
+_SIDE_IDENTITY_KEYS = (
+    "binary_sha256",
+    "bundle_files_sha256",
+    "apk_sha256",
+    "so_sha256",
+)
 # 대체 회차가 대체하는 회차와 같아야 하는 키(같은 역할의 재측정)
 _ROLE_KEYS = ("run_kind", "pacing", "backend", "profile", "effective")
 _ROLE_IDENTITY_KEYS = ("git_sha", "manifest_sha256", "threads_effective")
@@ -249,6 +272,53 @@ def _validity_problems(validity: object) -> list[str]:
             out.append(
                 "validity.abba_start_battery_min_c: start_battery_max_c 이하여야 함"
             )
+    if "abba_pairs" in validity:
+        count = validity["abba_pairs"]
+        if isinstance(count, bool) or not isinstance(count, int) or count < ABBA_MIN_PAIRS:
+            out.append(f"validity.abba_pairs: {ABBA_MIN_PAIRS} 이상의 정수여야 함")
+    return out
+
+
+def _remeasure_problems(remeasure: object) -> list[str]:
+    """선택 키 remeasure(허용 재측정 코드·역할당 상한) 형식 문제."""
+    if not isinstance(remeasure, dict):
+        return ["remeasure: 객체여야 함"]
+    out = _missing(remeasure, REMEASURE_KEYS, "remeasure")
+    out += [f"remeasure: 미지 키 {k!r}" for k in remeasure if k not in REMEASURE_KEYS]
+    if out:
+        return out
+    codes = remeasure["codes"]
+    if not isinstance(codes, list):
+        out.append("remeasure.codes: 목록이어야 함")
+    else:
+        out += [
+            f"remeasure.codes: 미지 코드 {code!r}({', '.join(REMEASURE_CODES)} 중에서 고름)"
+            for code in codes
+            if code not in REMEASURE_CODES
+        ]
+        if len(set(map(str, codes))) != len(codes):
+            out.append("remeasure.codes: 코드 중복")
+    cap = remeasure["max_per_role"]
+    if isinstance(cap, bool) or not isinstance(cap, int) or cap < 0:
+        out.append("remeasure.max_per_role: 0 이상의 정수여야 함")
+    return out
+
+
+def _generator_problems(generator: object) -> list[str]:
+    """선택 키 generator 형식 문제(값 대조는 CLI 몫 — 여기선 형식만)."""
+    if not isinstance(generator, dict):
+        return ["generator: 객체여야 함"]
+    out = _missing(generator, GENERATOR_KEYS, "generator")
+    out += [f"generator: 미지 키 {k!r}" for k in generator if k not in GENERATOR_KEYS]
+    if out:
+        return out
+    if not isinstance(generator["skill_version"], str):
+        out.append("generator.skill_version: 문자열이어야 함(표시용)")
+    sha = generator["files_sha256"]
+    if not isinstance(sha, str) or _SHA256_RE.fullmatch(sha) is None:
+        out.append("generator.files_sha256: 소문자 16진 64자여야 함")
+    if generator["method"] not in GENERATOR_METHODS:
+        out.append(f"generator.method: {', '.join(GENERATOR_METHODS)} 중 하나여야 함")
     return out
 
 
@@ -267,6 +337,10 @@ def validate_thresholds(obj: object, catalog: Catalog) -> list[str]:
     out += _scope_problems(obj["scope"])
     out += _validity_problems(obj["validity"])
     out += _rules_problems(obj["rules"], catalog)
+    if "generator" in obj:
+        out += _generator_problems(obj["generator"])
+    if "remeasure" in obj:
+        out += _remeasure_problems(obj["remeasure"])
     limits = obj["abba_limits_pct"]
     if not isinstance(limits, dict):
         out.append("abba_limits_pct: 객체여야 함")
@@ -748,6 +822,162 @@ def validate_results(
     return out
 
 
+# ------------------------------------------------- results ↔ 동결 파일 대조
+
+
+def _reason_problems(
+    runs: Sequence[Mapping[str, Any]], codes: Sequence[str], known_ids: set[str]
+) -> list[str]:
+    """remeasure 동결 시 superseded_reason 의 꼴·코드 문제.
+
+    known_ids = runs[]·excluded[] 의 run_id — `D(<id>)` 의 원인 회차가 그 안에 있어야 함.
+    """
+    out: list[str] = []
+    for run in runs:
+        if not is_superseded(run):
+            continue
+        where = f"run {run.get('run_id')!r}.superseded_reason"
+        reason = run.get("superseded_reason")
+        match = _REASON_RE.fullmatch(reason) if isinstance(reason, str) else None
+        if match is None or (match["ref"] is not None and match["code"] != "D"):
+            out.append(f"{where}: `<코드>`·`<코드>: …`·`D(<id>): …` 꼴이어야 함(remeasure 동결)")
+        elif match["code"] not in codes:
+            out.append(f"{where}: 코드 {match['code']!r} 가 remeasure.codes 밖")
+        elif match["code"] == "D" and match["ref"] is None:
+            out.append(f"{where}: D 는 원인 회차를 적은 `D(<id>)` 꼴이어야 함")
+        elif match["code"] == "D" and match["ref"][1:-1] not in known_ids:
+            out.append(
+                f"{where}: D({match['ref'][1:-1]}) 의 id 가 runs[]·excluded[] 에 없음"
+            )
+    return out
+
+
+def _chain_problems(runs: Sequence[Mapping[str, Any]], cap: int) -> list[str]:
+    """한 역할(최종 회차)로 이어지는 대체 회차 수 > remeasure.max_per_role."""
+    by_id = {str(r.get("run_id")): r for r in runs}
+    counts: dict[str, int] = {}
+    for run_id, run in by_id.items():
+        if not is_superseded(run):
+            continue
+        seen = {run_id}
+        hop: object = run.get("superseded_by")
+        while isinstance(hop, str) and hop not in seen and is_superseded(by_id.get(hop, {})):
+            seen.add(hop)
+            hop = by_id[hop].get("superseded_by")
+        if isinstance(hop, str) and hop not in seen:
+            counts[hop] = counts.get(hop, 0) + 1
+    return [
+        f"run {final!r}: 대체 사슬 길이 {count} > remeasure.max_per_role {cap}"
+        for final, count in counts.items()
+        if count > cap
+    ]
+
+
+def _excluded_problems(
+    excluded: object, runs: Sequence[Mapping[str, Any]], codes: Sequence[str]
+) -> list[str]:
+    """excluded[](runs[] 밖 패스 기록) 형식 문제."""
+    if not isinstance(excluded, list):
+        return ["excluded: 목록이어야 함"]
+    run_ids = {r.get("run_id") for r in runs}
+    out: list[str] = []
+    seen: set[str] = set()
+    for i, entry in enumerate(excluded):
+        where = f"excluded[{i}]"
+        if not isinstance(entry, dict):
+            out.append(f"{where}: 객체여야 함")
+            continue
+        probs = _missing(entry, EXCLUDED_KEYS, where)
+        probs += [f"{where}: 미지 키 {k!r}" for k in entry if k not in EXCLUDED_KEYS]
+        if probs:
+            out += probs
+            continue
+        run_id = entry["run_id"]
+        if not _is_str(run_id):
+            out.append(f"{where}.run_id: 비어 있지 않은 문자열이어야 함")
+        elif run_id in seen:
+            out.append(f"{where}.run_id: {run_id} 중복")
+        elif run_id in run_ids:
+            out.append(f"{where}.run_id: {run_id} 는 runs[] 에 있음(대체 회차는 superseded_by 로)")
+        seen.add(str(run_id))
+        if entry["code"] not in codes:
+            out.append(f"{where}.code: {entry['code']!r} 는 허용 목록({', '.join(codes)}) 밖")
+        if not _is_str(entry["evidence"]):
+            out.append(f"{where}.evidence: 비어 있지 않은 문자열이어야 함")
+    return out
+
+
+def errata_rule(entry: Mapping[str, Any], rules: Sequence[Mapping[str, Any]]) -> Obj | None:
+    """정오표 항목의 (metric, when) 과 정확히 일치하는 동결 규칙(없으면 None)."""
+    for rule in rules:
+        if rule["metric"] == entry.get("metric") and rule["when"] == entry.get("when"):
+            return dict(rule)
+    return None
+
+
+def _errata_problems(errata: object, rules: Sequence[Mapping[str, Any]]) -> list[str]:
+    """errata[](동결 사유 정오표) 형식 문제."""
+    if not isinstance(errata, list):
+        return ["errata: 목록이어야 함"]
+    out: list[str] = []
+    for i, entry in enumerate(errata):
+        where = f"errata[{i}]"
+        if not isinstance(entry, dict):
+            out.append(f"{where}: 객체여야 함")
+            continue
+        probs = _missing(entry, ERRATA_KEYS, where)
+        probs += [f"{where}: 미지 키 {k!r}" for k in entry if k not in ERRATA_KEYS]
+        if probs:
+            out += probs
+            continue
+        rule = errata_rule(entry, rules)
+        field_name = entry["field"]
+        if rule is None:
+            out.append(f"{where}: (metric, when) 이 동결 규칙과 일치하지 않음")
+        if field_name not in ERRATA_FIELDS:
+            out.append(
+                f"{where}.field: {field_name!r} 는 정정할 수 없음"
+                f"({', '.join(ERRATA_FIELDS)} 만 — 판정 필드는 재동결)"
+            )
+        elif rule is not None and field_name not in rule:
+            out.append(f"{where}.field: 그 규칙에 {field_name} 없음")
+        for key in ("correction", "approved_by"):
+            if not _is_str(entry[key]):
+                out.append(f"{where}.{key}: 비어 있지 않은 문자열이어야 함")
+        if parse_datetime(entry["recorded_at"]) is None:
+            out.append(f"{where}.recorded_at: 타임존 포함 ISO 8601 datetime 이어야 함")
+    return out
+
+
+def frozen_link_problems(
+    results: Mapping[str, Any], thresholds: Mapping[str, Any]
+) -> list[str]:
+    """동결 파일과 대조해야 알 수 있는 results 형식 문제(빈 목록 = 정상).
+
+    대상 = excluded[]·errata[]·(remeasure 동결 시) superseded_reason 코드·대체 사슬 길이.
+    새 키가 하나도 없으면 항상 빈 목록. validate_* 를 통과한 입력을 받음.
+    """
+    runs: list[Mapping[str, Any]] = [
+        r for r in results.get("runs") or [] if isinstance(r, Mapping)
+    ]
+    remeasure = thresholds.get("remeasure")
+    codes: Sequence[str] = REMEASURE_CODES if remeasure is None else remeasure["codes"]
+    out: list[str] = []
+    if remeasure is not None:
+        excluded = results.get("excluded")
+        entries = excluded if isinstance(excluded, list) else []
+        known = {str(r.get("run_id")) for r in runs}
+        known |= {str(e.get("run_id")) for e in entries if isinstance(e, Mapping)}
+        out += _reason_problems(runs, codes, known)
+        out += _chain_problems(runs, remeasure["max_per_role"])
+    if "excluded" in results:
+        allowed = (*codes, *EXCLUDED_EXTRA_CODES)
+        out += _excluded_problems(results["excluded"], runs, allowed)
+    if "errata" in results:
+        out += _errata_problems(results["errata"], thresholds["rules"])
+    return out
+
+
 # ---------------------------------------------------------------- 원자료 행
 
 
@@ -888,12 +1118,17 @@ def _sampler_pairing(runs: Sequence[Mapping[str, Any]]) -> dict[str, list[str]]:
 
 
 def _abba_composition(
-    block: Mapping[str, Any], runs: Mapping[str, Mapping[str, Any]]
+    block: Mapping[str, Any],
+    runs: Mapping[str, Mapping[str, Any]],
+    frozen_pairs: int | None = None,
 ) -> list[str]:
+    """ABBA 블록 구성 문제. frozen_pairs = validity.abba_pairs(있으면 쌍 수가 정확히 같아야 함)."""
     pairs: Sequence[Mapping[str, Any]] = block.get("pairs") or []
     out: list[str] = []
     if len(pairs) < ABBA_MIN_PAIRS:
         out.append(f"쌍 {len(pairs)} 개 < {ABBA_MIN_PAIRS}")
+    elif frozen_pairs is not None and len(pairs) != frozen_pairs:
+        out.append(f"쌍 {len(pairs)} 개 ≠ 동결 validity.abba_pairs {frozen_pairs}")
     orders: set[str] = set()
     used: list[str] = []
     members: list[Mapping[str, Any]] = []
@@ -928,6 +1163,13 @@ def _abba_composition(
             out.append(f"{side} 쪽 회차끼리 git_sha 불일치")
         if len({str(m.get("profile")) for m in group}) > 1:
             out.append(f"{side} 쪽 회차끼리 profile 불일치")
+        if len({str(m.get("backend")) for m in group}) > 1:
+            out.append(f"{side} 쪽 회차끼리 backend 불일치")
+        for key in _SIDE_IDENTITY_KEYS:
+            # 키가 없는 회차는 그 키 비교에서 빠짐(단계별 선택 키)
+            present = [v for v in (_identity_value(m, key) for m in group) if v is not None]
+            if len(_distinct(present)) > 1:
+                out.append(f"{side} 쪽 회차끼리 {key} 불일치")
     manifests = [(m.get("identity") or {}).get("manifest_sha256") for m in members]
     if any(value != manifests[0] for value in manifests[1:]):
         out.append("manifest_sha256 불일치")
@@ -1031,6 +1273,10 @@ def _pair_composition(
         target, "threads_effective"
     ):
         out.append("threads_effective 불일치")
+    # regress = 같은 역할의 옛 ↔ 새. chain·base 는 pacing 이 달라도 정당한 경우가 있어 안 봄
+    paces = (ref.get("pacing"), target.get("pacing"))
+    if kind == "regress" and None not in paces and paces[0] != paces[1]:
+        out.append(f"pacing 불일치({paces[0]} ↔ {paces[1]})")
     return out
 
 
@@ -1057,6 +1303,7 @@ def cross_problems(
 
     sampler 품질(표본 수·간격)은 원자료가 필요해 sampler_quality_problems 로 따로 검사.
     validity.abba_start_battery_min_c 가 있으면 ABBA 참조 회차의 시작 대역 하한도 검사.
+    validity.abba_pairs 가 있으면 모든 블록(대상·잡음)의 쌍 수가 그 값과 같아야 함.
     """
     runs: list[Mapping[str, Any]] = list(results.get("runs") or [])
     sampler = _sampler_pairing(runs)
@@ -1066,7 +1313,7 @@ def cross_problems(
     min_c = validity.get("abba_start_battery_min_c")
     abba: dict[str, list[str]] = {}
     for block in blocks:
-        probs = _abba_composition(block, by_id)
+        probs = _abba_composition(block, by_id, validity.get("abba_pairs"))
         target = block_by_id.get(str(block.get("noise_for")))
         if "noise_for" in block and target is not None:
             probs += _noise_composition(block, target, by_id)

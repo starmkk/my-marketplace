@@ -19,6 +19,13 @@
 - 회차 시작 시각 `started_at`(ISO 8601, 타임존 포함)은 run 최상위 키. 동결 시각(`frozen_at`) 이전 회차는 invalid
 - `thresholds_sha256` 은 하네스가 측정 시점에 동결 파일 sha256 을 읽어 기록(측정 후 조립 금지). 불일치 = invalid
 - `git_dirty = true` 회차는 invalid(측정 중 추적 파일 수정 금지). 측정용 빌드는 커밋 직후 clean 트리에서 만듦
+  - 정의(1.0.37): `git status --porcelain --untracked-files=no` 출력이 비어 있지 않음 = dirty — **추적 파일**의 수정·스테이징만. 미추적·무시 파일은 dirty 아님
+- **패스 시작 전마다 `make_report.py preflight` rc 0**, 아니면 시작 금지(동결본 생성기 사본으로 실행 — thresholds.md §3). 검사 = F1 동결 형식·`frozen_at` /
+  F2 판정 규칙 `limit: null` 0건 / F3 `generator` 결속·사본 / F4 동결 파일(과 사본)이 HEAD 와 같음 / F5 `git_dirty = false` / F6 git 저장소. rc 1 = 불통과, rc 2 = 형식 오류
+  - 출력 = stdout JSON 1개(`ok`·`thresholds_sha256`·`generator_sha256`·`git_sha`·`git_dirty`·`problems[]`), `--json-out <git 무시 파일>` 로 같은 내용 저장(추적 경로면 rc 2)
+  - 동결 파일 후보 해석이 실패하면(`--thresholds`·`--campaign` 생략 ∧ 후보 0 또는 2개 이상) rc 2 이고 **stdout JSON 이 없음** — 래퍼는 rc 를 먼저 봄
+  - eng r1: 측정 중 추적 문서(dev-log·README) 미커밋 수정으로 72 패스 중 71 dirty → 리포트 때에야 드러나 두 언어 무효(case-evidence.md §7)
+- **측정 중 진행 기록(로그·dev-log 초안·대장)은 git 무시 파일에만** 씀. 추적 문서는 캠페인 종료 뒤 커밋
 - **요청값으로 실측 필드를 채우지 않음**: `threads_effective`·`effective` 는 엔진이 실제 적용한 값을 읽음
 - 단말 push 바이너리는 host sha 와 단말 `sha256sum` 을 대조하고 그 값을 `binary_sha256` 에 기록
 - 변환 인자는 기본값에 기대지 않고 명시(`--weightQuantAsymmetric=1`, `--useGeluApproximation 0` 등)
@@ -49,6 +56,13 @@
   블록 밖 단말 측정을 끼우지 않음. `boot_id`·종료 시각은 하네스가 원자료에 기록(생성기는 검사하지 않음 — 조립기 몫)
 - **시작 온도 대역**: ABBA 는 상한뿐 아니라 하한도 고정(`validity.abba_start_battery_min_c`) — 블록 안 회차의 열 궤적을 맞춤
 - 블록 안 모든 회차의 `threads_effective`·`manifest_sha256`·`pacing` 동일(생성기가 검사, 위반 = 블록 invalid)
+  - 1.0.37: 쪽(a·b)마다 `backend` 동일, `identity` 의 `binary_sha256`·`bundle_files_sha256`·`apk_sha256`·`so_sha256` 는 그 쪽 회차에 있으면 같아야 함
+    (키가 없는 회차는 그 키 비교에서 빠짐 — results-format.md §2.3)
+- **쌍 수 동결(`validity.abba_pairs`, 선택)**: 있으면 모든 블록(대상·잡음)의 쌍 수가 정확히 그 값(아니면 블록 invalid). 값은 동결 전 같은 빌드 A↔A 파일럿(≥ 6쌍)으로
+  `pm_plan.py noise` 를 돌려 정함 — 파일럿은 판정용과 같은 pacing·시작 대역(thresholds.md §7). 미확립이 나오면 확장 쌍이 아니라 재동결
+- **순서**: 프로젝트 래퍼가 `pm_kit.estimate.abba_order(쌍 수)`(A B B A A B …, 쌍 < 3 = 오류) 순서대로 패스를 부름
+- **예열 패스**: 시작 대역 하한 미만이면 그 ABBA 패스는 시작하지 않음(기다려도 오르지 않음 — 열원 없는 연속 재시도 금지, eng K0 상한 소진). 같은 명령을
+  `warmup: true`(시작 **전** 기록 — 하한 검사 면제)로 따로 돌려 데운 뒤 다시 시작. 예열 패스는 판정 대상이 아님 → 조립 때 `warmup` 코드로 `excluded[]`
 
 ## 4. 회차 분리 — perf 회차와 sampler 회차
 
@@ -101,6 +115,21 @@
   - 문제없는(invalid 사유가 없는) 회차를 대체하면 리포트에 `신원·열 검사 통과 회차 대체(원자료 품질 미검사)` 가 찍힘 → 사유의 원자료 근거를 보고서에 따로 실음
   - 측정 대상 자체의 실패(종료 코드 ≠ 0·출력 누락)는 재측정 사유가 아님 — 그대로 실패로 보고
 - 대체된 perf 와 nonce 로 묶인 sampler 는 invalid → 재측정 perf 와 같은 nonce 로 다시 잼
+- **기본 닫힌 사유 코드(1.0.37)**: `pm_kit.reasons` 가 사실 값과 동결 `validity` 만으로 도출 — 조건식 고정, 표·입력 분류는 assembly.md §2·§3
+
+| 코드 | 요지 | 코드 | 요지 |
+|---|---|---|---|
+| `target_fail` | 측정 대상 실패 — 재측정 사유 아님 | `R4` | 실시간 패스의 열 정지 ≥ 1 |
+| `warmup` | 시작 전 예열 표시 — 판정 밖 | `R5` | 회수 못한 입력(실패 0·`boot_id` 동일) |
+| `R1` | 시작 온도·클럭·대기 위반 | `R6` | S1 기준 실행체 실패 |
+| `R2` | ABBA 시작 대역 하한 미만 | `R7` | sampler 품질 위반 |
+| `R3` | 열 정지 상한 초과·`cap`·열 기록 불완전 | `D(<id>)` | ABBA 쌍 상대·결속 perf 가 R1~R5 |
+
+- 우선순위(한 패스에 하나): `target_fail` > `warmup` > R1 > R2 > R3 > R4 > R5 > R6 > R7 > D. 나머지 성립 코드는 `also` 로 병기
+- **사유 목록·상한 동결(`remeasure`, 선택)**: thresholds `remeasure = {codes, max_per_role}` 로 쓸 코드(R1~R7·D 부분집합)와 역할당 재측정 상한을 동결 —
+  sha 결속이라 사후에 못 바꿈. 있으면 `superseded_reason` = `<코드>`·`<코드>: …`·`D(<id>): …` 꼴만, 사슬 > 상한 = rc 2(results-format.md §2.1)
+- **`runs[]` 밖 패스 기록(`excluded[]`)**: 예열·미적재 패스는 `{run_id, code, evidence}` 로 남김(판정·집계 무영향, 리포트 부록 A).
+  허용 코드 = `remeasure.codes`(없으면 기본 목록) ∪ `warmup`·`target_fail`. `runs[]` 안 대체 회차는 `superseded_by` 로(중복 기록 안 함)
 
 ## 9. 실시간 투입 lag 의 기준 시각(streaming)
 
@@ -118,3 +147,8 @@
 - **단말 측정 대상은 adb 세션과 분리 실행**(`nohup`·`setsid` 등): adb 연결이 끊겨도 측정 대상이 SIGHUP 으로 죽지 않게 하고, 하네스는 폴링으로 종료를 확인
 - **종료 코드 회수**: 측정 대상의 종료 코드를 단말 파일로 남겨 회차마다 회수·기록. 회수하지 못한 회차는 "성공"이 아니라 사유 코드 대상(재측정) 또는 실패
 - 회차 종료 시각·`boot_id`(시작·끝)를 기록 — 도중 재부팅을 재측정 사유로 가리지 않음
+- **끊김 처리 기본 = 그 회차 무효(사유 코드) + 재측정. 래퍼의 중간 재개는 요구하지 않음** — 재개 상태 기계는 하네스 규모만 키움(kor·eng 실사용 재개 0, control-profiles.md)
+- **측정 대상 `command` 는 exec 로 이어지는 단일 프로세스**: 열 정지(STOP·CONT)는 그 pid 하나에만 감 → 측정 대상이 띄운 자식 프로세스는 멈추지 않음
+  (셸 래퍼·파이프라인으로 감싸지 않음. 형식으로 검사할 수 없는 한계)
+- 참조 구현: `scripts/pm_run.py pass` + `scripts/device/pm_detach.sh`(분리 실행·종료 코드 파일·폴링 회수·`boot_id`·단말 셸 열 감독) → device-runner.md.
+  쓰지 않으면 자체 하네스가 같은 규칙을 지키고, 단말 셸 함정(toybox `tr` 의 `/proc` 리다이렉트 정지·mksh 서브셸 kill)을 피함

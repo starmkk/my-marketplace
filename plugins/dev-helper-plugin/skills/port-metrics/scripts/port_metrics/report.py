@@ -104,6 +104,12 @@ class ReportModel:
     thresholds_path: str = ""  # 사용한 동결 파일 절대 경로(CLI 가 채움, 빈 값 = 미표시)
     expected_fail: int = 0  # 예상 fail 항목 수(counts["fail"] 에 포함된 원판정)
     expected_rules: tuple[ExpectedRule, ...] = ()  # 등록된 예상 fail 규칙
+    # 동결 기록 (skill_version, files_sha256) — CLI 가 실행 생성기와 대조한 뒤에만 채움
+    generator: tuple[str, str] | None = None
+    # 부록 A: runs[] 밖 제외 패스 (run_id, code, evidence). None = results 에 키 없음
+    excluded: tuple[tuple[str, str, str], ...] | None = None
+    # 부록 B: 동결 사유 정정 (규칙, 필드, 원문, 정정, 기록 시각, 승인 근거). None = 키 없음
+    errata: tuple[tuple[str, str, str, str, str, str], ...] | None = None
 
 
 def _effective_status(item: Item) -> str:
@@ -748,8 +754,13 @@ def build_report(
 ) -> ReportModel:
     """검증을 통과한 results·thresholds 로 리포트 모델 생성.
 
-    원자료 행 형식 오류는 schema.FormatError.
+    원자료 행 형식 오류와 동결 파일 대조 오류(excluded·errata·remeasure)는 schema.FormatError.
+    입구는 둘: 형식 검증 = CLI 의 schema.validate_results, 동결 파일 대조 = 이 함수.
     """
+    linked = schema.frozen_link_problems(results, thresholds)
+    if linked:
+        shown = "\n  ".join(linked[:50])
+        raise schema.FormatError(f"results ↔ 동결 파일 대조 오류 {len(linked)} 건\n  {shown}")
     builder = _Builder(results, thresholds, thresholds_sha, catalog, load_rows)
     builder.collect()
     builder.judge_runs()
@@ -784,4 +795,36 @@ def build_report(
         exit_code=exit_code_for(effective),
         expected_fail=sum(i.is_expected_fail for i in builder.items),
         expected_rules=builder.expected_rules(),
+        excluded=_excluded_rows(results),
+        errata=_errata_rows(results, thresholds),
     )
+
+
+def _excluded_rows(results: Mapping[str, Any]) -> tuple[tuple[str, str, str], ...] | None:
+    """부록 A 행(판정 무영향 기록)."""
+    if "excluded" not in results:
+        return None
+    return tuple((e["run_id"], e["code"], e["evidence"]) for e in results["excluded"])
+
+
+def _errata_rows(
+    results: Mapping[str, Any], thresholds: Mapping[str, Any]
+) -> tuple[tuple[str, str, str, str, str, str], ...] | None:
+    """부록 B 행(원문은 동결 규칙에서 읽음 — 규칙 본문은 바꾸지 않음)."""
+    if "errata" not in results:
+        return None
+    rows = []
+    for entry in results["errata"]:
+        rule = schema.errata_rule(entry, thresholds["rules"])
+        assert rule is not None  # frozen_link_problems 가 보장
+        rows.append(
+            (
+                rule_label(rule),
+                str(entry["field"]),
+                str(rule[entry["field"]]),
+                str(entry["correction"]),
+                str(entry["recorded_at"]),
+                str(entry["approved_by"]),
+            )
+        )
+    return tuple(rows)

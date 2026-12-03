@@ -687,5 +687,140 @@ class Report125Test(ReportBase):
         self.assertNotIn("예상", render.render_checklist(self.catalog, self.thresholds))
 
 
+class Report137Test(ReportBase):
+    """1.0.37: 쌍 pacing·ABBA 쪽 동질성 추가분·abba_pairs·checklist 표시(계획 §4.5)."""
+
+    def with_pair(self, kind: str, ref: str, target: str) -> tuple[str, str]:
+        """예제에 perf 회차 쌍 1개를 더해 그 쌍의 (상태, 근거)."""
+        results = helpers.clone(self.results)
+        values = [{"metric": "DEC.match_rate", "value": 1.0}]
+        pair = {"pair_id": "extra", "kind": kind, "ref": ref, "target": target}
+        results["pairs"].append(dict(pair, values=values))
+        self.assertEqual(
+            schema.validate_results(results, self.catalog, self.thresholds["scope"], None),
+            [],
+        )
+        item = self.item(self.build(results), "DEC.match_rate", "extra")
+        return item.status, item.reason
+
+    def rss(self, model: ReportModel, ref: str) -> Item:
+        return self.item(model, "RES.rss_peak_mib", ref, kind="abba")
+
+    def with_abba_pairs(self, count: int) -> Obj:
+        thresholds = helpers.clone(self.thresholds)
+        thresholds["validity"]["abba_pairs"] = count
+        return thresholds
+
+    def test_regress_pair_pacing_differs_invalid(self) -> None:
+        status, reason = self.with_pair("regress", "s4_perf_a1", "s4_rt")
+        self.assertEqual(status, "invalid")
+        self.assertIn("쌍 구성: pacing 불일치(max ↔ realtime)", reason)
+        # 같은 pacing 이면 그대로, pacing 이 없는 accuracy 쌍(예제 regress_s4)은 검사 안 함
+        self.assertEqual(self.with_pair("regress", "s4_perf_a1", "s4_perf_a2")[0], "pass")
+        self.assertEqual(
+            self.item(self.build(), "DEC.match_rate", "regress_s4").status, "pass"
+        )
+
+    def test_chain_pair_pacing_differs_not_checked(self) -> None:
+        status, reason = self.with_pair("chain", "s3_perf", "s4_rt")
+        self.assertNotEqual(status, "invalid")
+        self.assertNotIn("pacing", reason)
+
+    def test_abba_side_mixed_backend_invalid(self) -> None:
+        results = helpers.clone(self.results)
+        helpers.run_by_id(results, "s4_perf_a2")["backend"] = "opencl"
+        model = self.build(results)
+        self.assertIn(
+            "a 쪽 회차끼리 backend 불일치", model.abba_problems[helpers.TARGET_ID]
+        )
+        self.assertEqual(self.rss(model, helpers.TARGET_ID).status, "invalid")
+        # 쪽 사이(a = cpu, b = opencl)는 비교 대상이 아님
+        sided = helpers.clone(self.results)
+        for name in ("s4_perf_b1", "s4_perf_b2", "s4_perf_b3"):
+            helpers.run_by_id(sided, name)["backend"] = "opencl"
+        self.assertEqual(self.build(sided).abba_problems, {})
+
+    def test_abba_side_mixed_bundle_invalid(self) -> None:
+        results = helpers.clone(self.results)
+        identity = helpers.run_by_id(results, "s4_perf_b2")["identity"]
+        identity["bundle_files_sha256"] = {"encoder.mnn.weight": "0" * 64}
+        model = self.build(results)
+        self.assertEqual(
+            model.abba_problems[helpers.TARGET_ID],
+            ["b 쪽 회차끼리 bundle_files_sha256 불일치"],
+        )
+        self.assertEqual(self.rss(model, helpers.TARGET_ID).status, "invalid")
+
+    def test_abba_side_optional_key_absent_ok(self) -> None:
+        base = self.build()
+        for run in self.results["runs"]:
+            if run["run_id"].startswith("s4_perf_"):
+                self.assertNotIn("apk_sha256", run["identity"])
+        self.assertEqual(base.abba_problems, {})
+        # 한 회차에만 있는 키는 비교할 상대가 없어 검사 생략
+        results = helpers.clone(self.results)
+        helpers.run_by_id(results, "s4_perf_a1")["identity"]["apk_sha256"] = "a" * 64
+        model = self.build(results)
+        self.assertEqual(model.abba_problems, {})
+        self.assertEqual(model.counts, base.counts)
+        results = helpers.clone(results)
+        helpers.run_by_id(results, "s4_perf_a3")["identity"]["apk_sha256"] = "b" * 64
+        self.assertIn(
+            "a 쪽 회차끼리 apk_sha256 불일치",
+            self.build(results).abba_problems[helpers.TARGET_ID],
+        )
+
+    def test_abba_pairs_count_mismatch_invalid(self) -> None:
+        base = self.build()
+        same = self.build(thresholds=self.with_abba_pairs(3))
+        self.assertEqual(same.abba_problems, {})
+        self.assertEqual(same.counts, base.counts)
+        model = self.build(thresholds=self.with_abba_pairs(5))
+        self.assertEqual(
+            model.abba_problems[helpers.TARGET_ID],
+            ["쌍 3 개 ≠ 동결 validity.abba_pairs 5"],
+        )
+        self.assertEqual(self.rss(model, helpers.TARGET_ID).status, "invalid")
+
+    def test_abba_pairs_applies_to_noise_block(self) -> None:
+        results = helpers.clone(self.results)
+        helpers.add_noise_block(results)
+        frozen = self.with_abba_pairs(3)
+        self.assertEqual(self.build(results, thresholds=frozen).abba_problems, {})
+        # 잡음 블록만 4쌍: 잡음 블록 invalid → 대상은 현행 경로대로 not_established
+        for side, clock in (("a", "16:00"), ("b", "16:10")):
+            run = helpers.clone(helpers.run_by_id(results, f"nz_{side}1"))
+            run.update(
+                run_id=f"nz_{side}4",
+                nonce=f"n-nz-{side}4",
+                started_at=f"2026-11-12T{clock}:00+09:00",
+            )
+            results["runs"].append(run)
+        noise = helpers.by_id(results["abba"], "abba_id", helpers.NOISE_ID)
+        noise["pairs"].append({"a": "nz_a4", "b": "nz_b4"})
+        self.assertEqual(self.build(results).abba_problems, {})
+        model = self.build(results, thresholds=frozen)
+        self.assertEqual(
+            model.abba_problems, {helpers.NOISE_ID: ["쌍 4 개 ≠ 동결 validity.abba_pairs 3"]}
+        )
+        self.assertEqual(self.rss(model, helpers.NOISE_ID).status, "invalid")
+        self.assertEqual(self.rss(model, helpers.TARGET_ID).status, "not_established")
+
+    def test_abba_pairs_shown_in_checklist(self) -> None:
+        text = render.render_checklist(self.catalog, self.with_abba_pairs(5))
+        lines = text.splitlines()
+        head = lines.index("## ABBA(같은 세션 3 쌍 이상, AB·BA 둘 다)")
+        self.assertTrue(lines[head + 2].startswith("- 쌍 수 = 5(동결)"))
+        self.assertNotIn("쌍 수 =", render.render_checklist(self.catalog, self.thresholds))
+
+    def test_remeasure_listed_in_checklist(self) -> None:
+        frozen = helpers.with_remeasure(self.thresholds, ("R1", "R3", "D"), 2)
+        text = render.render_checklist(self.catalog, frozen)
+        self.assertIn("## 재측정 사유 코드(동결)", text)
+        self.assertIn("- 허용 코드: R1, R3, D", text)
+        self.assertIn("- 역할당 재측정 상한: 2", text)
+        self.assertNotIn("재측정", render.render_checklist(self.catalog, self.thresholds))
+
+
 if __name__ == "__main__":
     unittest.main()

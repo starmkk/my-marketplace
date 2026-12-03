@@ -462,6 +462,137 @@ class SchemaTest(unittest.TestCase):
         extra = base(("RES.rss_peak_mib", "SPD.lat_p50"))
         self.assert_one(self.errors(extra), "대상 블록 metrics 에 없음")
 
+    # ------------------------------------------------ 1.0.37(계획 §3.5)
+
+    def test_generator_key_malformed(self) -> None:
+        good: Obj = {
+            "skill_version": "1.0.37",
+            "files_sha256": "0123456789abcdef" * 4,
+            "method": "listing-v1",
+        }
+
+        def problems(generator: object) -> list[str]:
+            thresholds = dict(self.thresholds, generator=generator)
+            return schema.validate_thresholds(thresholds, self.catalog)
+
+        self.assertEqual(problems(good), [])
+        self.assertEqual(problems(dict(good, skill_version="unknown")), [])
+        self.assert_one(problems(dict(good, files_sha256="0" * 63)), "files_sha256")
+        self.assert_one(problems(dict(good, files_sha256="A" * 64)), "files_sha256")
+        self.assert_one(problems(dict(good, files_sha256=None)), "files_sha256")
+        self.assert_one(problems(dict(good, method="listing-v9")), "generator.method")
+        self.assertEqual(problems(dict(good, skill_version="1.0-dev")), [])
+        self.assert_one(problems(dict(good, skill_version=3)), "skill_version")
+        self.assert_one(problems(dict(good, extra=1)), "미지 키 'extra'")
+        missing = {k: v for k, v in good.items() if k != "method"}
+        self.assert_one(problems(missing), "generator.method")
+        self.assert_one(problems(None), "generator: 객체여야 함")
+
+    # ------------------------------------------------ 1.0.37(계획 §4.5)
+
+    def link_errors(self, results: Obj, thresholds: Obj) -> list[str]:
+        self.assertEqual(schema.validate_thresholds(thresholds, self.catalog), [])
+        self.assertEqual(self.errors(results), [])
+        return schema.frozen_link_problems(results, thresholds)
+
+    def test_remeasure_code_outside_list_rc2(self) -> None:
+        frozen = helpers.with_remeasure(self.thresholds, ("R1", "R3", "D"))
+        for reason in ("R1", "R3: 열 정지 합계 2100 s", "D(s5_sampler): 결속 perf R1"):
+            results = helpers.clone(self.results)
+            helpers.add_chain(results, "s5_perf", (reason,))
+            self.assertEqual(self.link_errors(results, frozen), [], reason)
+        for reason in ("R9: 임의 사유", "R4: 목록에서 뺀 코드"):
+            results = helpers.clone(self.results)
+            helpers.add_chain(results, "s5_perf", (reason,))
+            self.assert_one(self.link_errors(results, frozen), "remeasure.codes 밖")
+        for reason in ("열 정지 재측정", "R1 열 정지", "R1(s5_perf): 참조는 D 만"):
+            results = helpers.clone(self.results)
+            helpers.add_chain(results, "s5_perf", (reason,))
+            self.assert_one(self.link_errors(results, frozen), "꼴이어야 함")
+        # remeasure 가 없으면 현행(자유 문자열)
+        results = helpers.clone(self.results)
+        helpers.add_chain(results, "s5_perf", ("열 정지 재측정",))
+        self.assertEqual(self.link_errors(results, self.thresholds), [])
+
+    def test_remeasure_dependent_needs_ref(self) -> None:
+        # 리뷰 M1: D 는 원인 회차를 적은 D(<id>) 꼴 필수
+        frozen = helpers.with_remeasure(self.thresholds, ("R1", "D"))
+        for reason in ("D", "D: 결속 perf R1"):
+            results = helpers.clone(self.results)
+            helpers.add_chain(results, "s5_sampler", (reason,))
+            self.assert_one(self.link_errors(results, frozen), "`D(<id>)` 꼴이어야 함")
+        results = helpers.clone(self.results)
+        helpers.add_chain(results, "s5_sampler", ("D(s5_perf)",))
+        self.assertEqual(self.link_errors(results, frozen), [])
+
+    def test_remeasure_dependent_unknown_id(self) -> None:
+        # 리뷰 M1: <id> 는 runs[] 또는 excluded[] 의 run_id
+        frozen = helpers.with_remeasure(self.thresholds, ("R1", "D"))
+        results = helpers.clone(self.results)
+        helpers.add_chain(results, "s5_sampler", ("D(s5_perf_gone): 결속 perf R1",))
+        self.assert_one(
+            self.link_errors(results, frozen),
+            "D(s5_perf_gone) 의 id 가 runs[]·excluded[] 에 없음",
+        )
+        results["excluded"] = [
+            {"run_id": "s5_perf_gone", "code": "R1", "evidence": "시작 배터리 34.8"}
+        ]
+        self.assertEqual(self.link_errors(results, frozen), [])
+
+    def test_remeasure_chain_over_cap_rc2(self) -> None:
+        frozen = helpers.with_remeasure(self.thresholds, ("R1",), max_per_role=2)
+        results = helpers.clone(self.results)
+        helpers.add_chain(results, "s5_perf", ("R1", "R1", "R1"))
+        errors = self.link_errors(results, frozen)
+        self.assertEqual(
+            errors, ["run 's5_perf': 대체 사슬 길이 3 > remeasure.max_per_role 2"]
+        )
+        # 같은 최종 회차를 직접 가리키는 대체 회차도 같은 역할의 재측정으로 셈
+        flat = helpers.clone(self.results)
+        for old in helpers.add_chain(flat, "s5_perf", ("R1", "R1", "R1")):
+            old["superseded_by"] = "s5_perf"
+        self.assertEqual(self.link_errors(flat, frozen), errors)
+        none = helpers.with_remeasure(self.thresholds, ("R1",), max_per_role=0)
+        one = helpers.clone(self.results)
+        helpers.add_chain(one, "s5_perf", ("R1",))
+        self.assert_one(self.link_errors(one, none), "길이 1 > remeasure.max_per_role 0")
+
+    def test_remeasure_cap_boundary_ok(self) -> None:
+        frozen = helpers.with_remeasure(self.thresholds, ("R1",), max_per_role=2)
+        results = helpers.clone(self.results)
+        helpers.add_chain(results, "s5_perf", ("R1", "R1"))
+        # 다른 역할의 사슬은 따로 셈
+        helpers.add_chain(results, "s4_rt", ("R1: 시작 온도 34.6", "R1"))
+        self.assertEqual(self.link_errors(results, frozen), [])
+
+    def test_remeasure_malformed_rc2(self) -> None:
+        def problems(remeasure: object) -> list[str]:
+            thresholds = dict(self.thresholds, remeasure=remeasure)
+            return schema.validate_thresholds(thresholds, self.catalog)
+
+        good: Obj = {"codes": ["R1", "R4", "D"], "max_per_role": 2}
+        self.assertEqual(problems(good), [])
+        self.assertEqual(problems({"codes": [], "max_per_role": 0}), [])
+        self.assert_one(problems(dict(good, codes="R1")), "remeasure.codes: 목록")
+        self.assert_one(problems(dict(good, codes=["R1", "R9"])), "미지 코드 'R9'")
+        self.assert_one(problems(dict(good, codes=["R1", "R1"])), "코드 중복")
+        for cap in (-1, 1.5, True, None):
+            self.assert_one(problems(dict(good, max_per_role=cap)), "max_per_role")
+        self.assert_one(problems(dict(good, extra=1)), "미지 키 'extra'")
+        self.assert_one(problems({"codes": ["R1"]}), "remeasure.max_per_role")
+        self.assert_one(problems(["R1"]), "remeasure: 객체여야 함")
+
+    def test_abba_pairs_below_three_rc2(self) -> None:
+        def problems(value: object) -> list[str]:
+            thresholds = helpers.clone(self.thresholds)
+            thresholds["validity"]["abba_pairs"] = value
+            return schema.validate_thresholds(thresholds, self.catalog)
+
+        self.assertEqual(problems(3), [])
+        self.assertEqual(problems(7), [])
+        for value in (2, 0, 3.0, "5", True, None):
+            self.assert_one(problems(value), "validity.abba_pairs")
+
 
 if __name__ == "__main__":
     unittest.main()

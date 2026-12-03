@@ -140,3 +140,27 @@ def add_noise_block(
         }
     )
     return runs
+
+
+def with_remeasure(thresholds: Obj, codes: tuple[str, ...], max_per_role: int = 2) -> Obj:
+    """remeasure(허용 코드·역할당 상한)를 동결한 thresholds 사본."""
+    out = clone(thresholds)
+    out["remeasure"] = {"codes": list(codes), "max_per_role": max_per_role}
+    return out
+
+
+def add_chain(results: Obj, run_id: str, reasons: tuple[str, ...]) -> list[Obj]:
+    """run_id 로 끝나는 대체 사슬(old1 → old2 → … → run_id)을 넣음. reasons = 오래된 순."""
+    olds: list[Obj] = []
+    for number, reason in enumerate(reasons, start=1):
+        old = add_superseded(
+            results,
+            run_id,
+            f"{run_id}_old{number}",
+            f"2026-11-10T0{number}:00:00+09:00",
+            reason,
+        )
+        if olds:
+            olds[-1]["superseded_by"] = old["run_id"]
+        olds.append(old)
+    return olds

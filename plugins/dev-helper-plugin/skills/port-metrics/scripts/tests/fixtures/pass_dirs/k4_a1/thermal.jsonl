@@ -1,0 +1,3 @@
+{"t_uptime": 100.0, "event": "pause", "temp_c": 45.5}
+{"t_uptime": 160.5, "event": "resume", "temp_c": 38.0}
+{"t_uptime": 170.0, "event": "error", "temp_c": null}
