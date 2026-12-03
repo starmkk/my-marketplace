@@ -125,9 +125,9 @@ python3 "$R" pass --plan pass.json --out <git 무시 폴더> [--serial S] [--adb
 
 - 측정 대상의 **자식 프로세스는 정지되지 않음**(§2 단일 프로세스 규칙으로만 막음)
 - `busybox sh` 미시험(시험 키트는 dash 필수 + mksh 가 있으면 실행, 없으면 skip 사유 출력)
-- `dumpsys thermalservice` 출력 형식은 단말 실기와 대조하지 않음(파서 = 시험 문자열 기준)
+- `dumpsys thermalservice` 출력 형식은 실기 1종(SM-S926N·Android 17)에서만 대조 — 다른 기종은 파서 = 시험 문자열 기준
 - toybox·mksh 의 실제 단말 동작(`tr` 정지·서브셸 kill)은 실기 미확인 — 구문 금지로만 막음
-- 위 4가지 때문에 **1.0.37 반영 전 실기 스모크 1회** 필요(§8). 장시간 캠페인 전에는 그 캠페인 명령으로 소규모 실측을 한 번 더 함
+- 위 4가지 때문에 **1.0.37 반영 전 실기 스모크 1회** 필요(§8) — 2026-12-04 SM-S926N(Android 17)에서 1·2·3·5번 통과(HAL 배터리 판독 = `dumpsys battery` ÷ 10, mksh 주 셸 STOP → /proc 상태 T·CONT → S, busy 0), 4번(USB 분리)·busybox·toybox `tr` 정지는 미확인. 장시간 캠페인 전에는 그 캠페인 명령으로 소규모 실측을 한 번 더 함
 
 ## 8. 실기 스모크 절차(약 10분)
 
@@ -138,7 +138,7 @@ python3 "$R" pass --plan pass.json --out <git 무시 폴더> [--serial S] [--adb
 |---|---|---|---|
 | 1 | 계획 해석 | 아래 2번 계획으로 `--dry-run` | rc 0, adb 호출 0 |
 | 2 | 발사·회수·HAL 온도 | `per_input`, 입력 2개, `command` = `["sleep", "{input}"]`(입력 값 20), `thermal.source` = dumpsys | rc 0, `exit/*.rc` 2개 = 0, `start.json` `battery_c` ≈ `dumpsys battery` 의 `temperature` ÷ 10(±1 °C) |
-| 3 | STOP·CONT(mksh 실기) | `sleep 120`, `source` = file(`/data/local/tmp/pm-smoke/temp`, scale 0.001) — 시작 판정도 이 파일을 읽으므로 먼저 `30000` 기록 | 도중 `46000` 기록 → `pause`, 30 s 뒤 `37000` → `resume`. 정지 중 `cat /proc/<target.pid 값>/stat` 3번째 필드 = T, 대상 종료가 정지 길이만큼 늦음 |
+| 3 | STOP·CONT(mksh 실기) | `sleep 120`, `source` = file(`/data/local/tmp/pm-smoke/temp`, scale 0.001) — 시작 판정도 이 파일을 읽으므로 먼저 `30000` 기록 | 도중 `46000` 기록 → `pause`, 30 s 뒤 `37000` → `resume`. 정지 중 `cat /proc/<target.pid 값>/stat` 3번째 필드 = T, 재개 뒤 = S. `sleep` 은 벽시계 마감이라 정지해도 종료가 늦지 않음(지연으로 보려면 CPU 를 쓰는 대상) |
 | 4 | 끊김 내성(선택) | 3번 도중 USB 분리 → 재연결 | rc 0, `harness-errors.jsonl` 없음 또는 폴링 판독 실패만, 대상 중단 0 |
 | 5 | busy·정리 | 끝난 뒤 `pm_detach.sh busy --root <device_dir>` | `pm-busy` 줄 0. 단말 폴더 정리는 사람이 |
 
