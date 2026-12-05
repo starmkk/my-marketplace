@@ -93,7 +93,8 @@ Measured first-request size (median, 2026-11-10~17): Agent-tool `general-purpose
 - **Fewer, fuller requests** (cost grows with requests × context): 91% of workflow requests carried
   one tool call and 56% of Bash calls were single-file reads — issue independent reads in one message
   or one Bash that prints several files/ranges. Split work that would pass ~40 requests into stages
-  with a short file hand-off (agents over 40 requests were 20% of agents and 46% of cost)
+  with a short file hand-off (agents over 40 requests were 20% of agents and 46% of cost) — refute
+  and judgment agents too: split their item list across stages
 - **One core implementer per stage** (the Agent-tool implementer of core logic — the model the
   active profile assigns to it: `fable` by default, `opus` under `model-profile opus`): spawn a
   fresh implementer for each stage, with the previous stage's detail file as its hand-off. A
@@ -103,7 +104,11 @@ Measured first-request size (median, 2026-11-10~17): Agent-tool `general-purpose
   stage. `SendMessage` continuation of the same implementer is limited to one round that bundles
   every finding of the stage (diff review, adversarial verification, the main session's
   build/test results); a second round goes to the main session if small (1–2 file edits), else
-  to a new implementer in the same stage (the reviewer stays). An implementer that stops for a
+  to a new implementer in the same stage (the reviewer stays). If the findings took over 5
+  minutes to gather after the implementer's last request, skip the continuation as well — its
+  cache has expired and resuming rewrites the whole context (seen 2026-12-05 07:52: one
+  review-fix continuation rewrote 857k tokens) — and a new implementer, or the main session if
+  small, applies them. An implementer that stops for a
   main-session decision ends its stage — the decision goes into the next implementer's prompt.
   A Workflow stage is already a fresh agent, and an agent's wake-up on its own background command
   is not a continuation (the 5-minute rule below still applies). Non-core implementers follow
@@ -114,6 +119,13 @@ Measured first-request size (median, 2026-11-10~17): Agent-tool `general-purpose
 - **No command over 5 minutes inside an agent**: the prompt cache expires after 5 idle minutes and
   the next request rewrites the whole context (128 misses, 7.3% of workflow cost). Long builds/tests
   run from the main session in the background, or are split
+  - Workflow agents follow the same rule: long runs (mutation runners, bundled test suites) are
+    launched by the main session in the background; agents only design and judge
+  - An agent that must wait on a run repeats a blocking wait of at most 4 min 30 s per call
+    (e.g. `timeout 270 tail --pid=<pid> -f /dev/null`) — never status polling every few seconds
+  - Seen 2026-12-05, one mutation-verification workflow of 36.9M tokens: a refute agent polled a
+    background pytest every few seconds ~480 times (19.2M cache reads), and three mutate agents
+    repeated `timeout 570` blocking waits (37 rewrites after the 5-min cache expiry, 10.0M)
 - **Model by difficulty** (default profile; the `dev-helper-plugin:model-profile` skill, invoked only
   on user request, replaces this assignment for the session) —
   `haiku`: mechanical substitution, file listing, format conversion ·
@@ -161,7 +173,8 @@ Measured first-request size (median, 2026-11-10~17): Agent-tool `general-purpose
   the command; the main session launches the real run in the background. Agents never poll
   - Waiting (main session and agents): launch with `run_in_background` and wait for its completion
     notification — no `sleep N; …` chains or `until`/`pgrep` loops in Bash. A condition with no
-    notification goes to `Monitor`. While waiting, report in one line what is running and its
+    notification goes to `Monitor`; an agent waiting on a run it did not launch uses the ≤4 min
+    30 s blocking wait above. While waiting, report in one line what is running and its
     expected end time (seen 2026-11-20: 7 wait failures on aip1, `sleep 45` blocked on aip2, and a
     user asking at 17:30 what the session was waiting for)
 - **The main session decides what is correct.** A subagent report is evidence; confirm its numbers
