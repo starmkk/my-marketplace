@@ -49,7 +49,8 @@ Measured first-request size (median, 2026-11-10~17): Agent-tool `general-purpose
   - `general-purpose` only when the task needs MCP, WebSearch, or Skill tools
   - Do not `fork` in a long session (it inherits the whole conversation). Continue an existing
     agent with `SendMessage` to the `agentId` from its spawn result for follow-up work in the
-    same context
+    same context — limits: core-logic implementers "One core implementer per stage" (below);
+    reviewers `code-authoring-review` "One reviewer per implementation unit"
 - **Agent lifecycle — omit `name` unless a live team is the point** (measured 2026-11-19 with
   agent teams on, `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`)
   - Without `name`: the background agent ends after its report (`completed`), and `SendMessage`
@@ -93,6 +94,23 @@ Measured first-request size (median, 2026-11-10~17): Agent-tool `general-purpose
   one tool call and 56% of Bash calls were single-file reads — issue independent reads in one message
   or one Bash that prints several files/ranges. Split work that would pass ~40 requests into stages
   with a short file hand-off (agents over 40 requests were 20% of agents and 46% of cost)
+- **One core implementer per stage** (the Agent-tool implementer of core logic — the model the
+  active profile assigns to it: `fable` by default, `opus` under `model-profile opus`): spawn a
+  fresh implementer for each stage, with the previous stage's detail file as its hand-off. A
+  stage is one implementation unit in the reviewer rule's sense — one plan step sized under the
+  ~40-request split — and ends at its commit, or, with no commit, at the report the main session
+  accepts; a review that covers several stages (e.g. a whole-diff review) is applied as its own
+  stage. `SendMessage` continuation of the same implementer is limited to one round that bundles
+  every finding of the stage (diff review, adversarial verification, the main session's
+  build/test results); a second round goes to the main session if small (1–2 file edits), else
+  to a new implementer in the same stage (the reviewer stays). An implementer that stops for a
+  main-session decision ends its stage — the decision goes into the next implementer's prompt.
+  A Workflow stage is already a fresh agent, and an agent's wake-up on its own background command
+  is not a continuation (the 5-minute rule below still applies). Non-core implementers follow
+  the ~40-request split above (seen 2026-12-05: one `fable` implementer chained 5 stages — 279
+  requests, mean context per stage 139k→923k, one auto-compaction, 74% of its cache reads were
+  context carried over from earlier stages, 6 full-context rewrites after >5-min gaps between
+  messages)
 - **No command over 5 minutes inside an agent**: the prompt cache expires after 5 idle minutes and
   the next request rewrites the whole context (128 misses, 7.3% of workflow cost). Long builds/tests
   run from the main session in the background, or are split

@@ -2,9 +2,9 @@
 name: model-profile
 description: >
   서브에이전트 모델 배정 프로필을 세션 단위로 전환하는 스킬. 기본(fable 넓게)은 전역 CLAUDE.md 에
-  있고, 이 스킬은 opus 위주(fable 은 에스컬레이션 전용) 배정을 적용한다. 사용자가 "opus 위주로",
-  "fable 역할 좁혀서", "opus+sonnet 조합으로", "모델 프로필 전환" 을 명시적으로 요청할 때만
-  사용하라. 사용자 요청 없이 스스로 호출하지 않는다.
+  있어 호출 없이 항상 적용되고, 이 스킬은 opus 위주(fable 은 에스컬레이션 전용) 배정을 적용한다.
+  사용자가 "opus 위주로", "fable 역할 좁혀서", "opus+sonnet 조합으로", "모델 프로필 전환" 을
+  명시적으로 요청할 때만 사용하라. 사용자 요청 없이 스스로 호출하지 않는다.
 argument-hint: "[opus|fable]"
 ---
 
@@ -13,6 +13,14 @@ argument-hint: "[opus|fable]"
 전역 CLAUDE.md Work Execution 절의 모델 배정(상세: `workflow-policy-plugin:subagent-delegation` 의
 `Model by difficulty`)만 세션 단위로 교체함. 그 외 규칙(위임 기준,
 번들링, `model` 명시, 조용히 통과하는 실수 = 핵심 로직, effort, 보고 형식)은 그대로 적용.
+
+- `fable`(기본 프로필) = 전역 CLAUDE.md·`subagent-delegation` 의 배정 그대로 — 이 스킬을 호출하지
+  않아도 항상 적용됨. 이 스킬은 opus 위주로 바꾸거나(`opus`) 되돌릴 때(`fable`)만 필요
+- 전환은 이 대화에만 적용 — `/clear`·새 세션 뒤에는 기본(fable). 재개 뒤에도 유지하려면
+  session-coordinator 대장 `step2` 에 `/dev-helper-plugin:model-profile opus`(수동 재개면 §10 을
+  붙여넣기 전에 같은 명령)
+- 어느 프로필이든 핵심 구현자(그 프로필에서 핵심 로직을 맡은 모델)는 단계마다 새로 띄움 —
+  `subagent-delegation` "One core implementer per stage"
 
 ## 인자
 

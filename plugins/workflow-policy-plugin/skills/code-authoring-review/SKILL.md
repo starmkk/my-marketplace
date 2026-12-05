@@ -32,7 +32,8 @@ description: >
   7.11M input-equivalent, 63k per request vs a 23.7k fresh first context)
 - Subagents cannot call the reviewer: for a subagent-implemented change the main session (or a
   workflow stage with `agentType: 'code-quality-plugin:strategic-code-reviewer'`) runs the review,
-  and the implementer or fix stage applies the High findings
+  and the implementer (the same core implementer only once per stage via `SendMessage` —
+  `subagent-delegation` "One core implementer per stage") or fix stage applies the High findings
 - The reviewer returns judgment only; it does not modify sources. Bug/security detection uses
   `/code-review` and `/security-review`, not this agent
 
