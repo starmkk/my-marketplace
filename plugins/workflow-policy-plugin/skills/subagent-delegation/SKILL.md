@@ -95,6 +95,13 @@ Measured first-request size (median, 2026-11-10~17): Agent-tool `general-purpose
   or one Bash that prints several files/ranges. Split work that would pass ~40 requests into stages
   with a short file hand-off (agents over 40 requests were 20% of agents and 46% of cost) — refute
   and judgment agents too: split their item list across stages
+  - Code-path fact-finding: split the questions into groups (by code path or module), one agent
+    per group, aiming at ≤ ~30 requests each — below the ~40 split because every file read stays
+    in its context. Not one agent per question (as in the bundle rule). One agent holding many
+    questions makes more requests as its context grows, so its cost rises as requests × context
+    (seen 2026-12-06: three opus fact-finders, each given several code-path questions, ran 55–59
+    requests at 210k–276k context; two of them cost ~1.5M input-equivalent each vs 0.79M for a
+    32-request sonnet fact-finder in the same workflow)
 - **One core implementer per stage** (the Agent-tool implementer of core logic — the model the
   active profile assigns to it: `fable` by default, `opus` under `model-profile opus`): spawn a
   fresh implementer for each stage, with the previous stage's detail file as its hand-off. A
