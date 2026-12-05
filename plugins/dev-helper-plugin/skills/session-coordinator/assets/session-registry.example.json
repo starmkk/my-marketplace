@@ -1,7 +1,12 @@
 {
   "coordinator": "myproj-coord",
   "approved": "",
-  "thresholds": {"notify_pct": 70, "remind_pct": 85, "defer_max_pct": 50},
+  "thresholds": {
+    "notify_pct": 70,
+    "remind_pct": 85,
+    "defer_max_pct": 50,
+    "idle_compact_min_tokens": 200000
+  },
   "sessions": [
     {
       "name": "myproj-app",

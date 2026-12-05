@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 _PANE_RE = re.compile(r"^%\d+$")
+IDLE_COMPACT_FLOOR = 100000  # Claude Code 는 max(100000, CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS) 를 씀
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,7 @@ class Thresholds:
     notify_pct: int = 70
     remind_pct: int = 85
     defer_max_pct: int = 50
+    idle_compact_min_tokens: int = 200000  # CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS 기본
 
 
 @dataclass(frozen=True)
@@ -93,6 +95,11 @@ def _thresholds(raw: Any) -> Thresholds:
     if not 0 < t.defer_max_pct < t.notify_pct < t.remind_pct <= 100:
         raise ValueError(
             f"thresholds: 0 < defer_max_pct < notify_pct < remind_pct <= 100 이어야 함 — {t}"
+        )
+    if t.idle_compact_min_tokens < IDLE_COMPACT_FLOOR:
+        raise ValueError(
+            f"thresholds: idle_compact_min_tokens 은 {IDLE_COMPACT_FLOOR} 이상(Claude Code 하한) — "
+            f"{t.idle_compact_min_tokens}"
         )
     return t
 

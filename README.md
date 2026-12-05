@@ -12,14 +12,14 @@
 
 | 플러그인 | 버전 | 구성 | 한 줄 설명 |
 |---|---|---|---|
-| `dev-helper-plugin` | 1.0.38 | 스킬 8종 + 훅 1종 | git 커밋 자동화 + PyTorch 프로젝트 하네스 + 세션 인계 문서·재개 + 모델 프로필 전환 + 리포트 검토 인터뷰 + Notion 이슈 등록 + 단말 설정 기록·복원 + PT→MNN 포팅 측정 지표·리포트 |
+| `dev-helper-plugin` | 1.0.39 | 스킬 8종 + 훅 1종 | git 커밋 자동화 + PyTorch 프로젝트 하네스 + 세션 인계 문서·재개 + 모델 프로필 전환 + 리포트 검토 인터뷰 + Notion 이슈 등록 + 단말 설정 기록·복원 + PT→MNN 포팅 측정 지표·리포트 |
 | `on-device-ai-plugin` | 1.1.13 | 스킬 7종 + 에이전트 1종 | 온디바이스 AI 모델 개발 레퍼런스 |
 | `kws-speech-plugin` | 1.0.4 | 스킬 2종 | KWS 학습용 한국어 합성 데이터 파이프라인 |
 | `code-quality-plugin` | 1.0.17 | 스킬 4종 + 에이전트 1종 + 훅 5종 | 6원칙 코드 리뷰 + C++/lint 컨벤션 + diff 리뷰 형식 + Serena 우선 검색 + 시스템 python pytest 차단 + pkill/pgrep -f 자기 매칭 차단 + 루트·네트워크 마운트 상위 find 차단 + 빈 변수로 시작하는 쓰기 경로 차단 |
 | `research-plugin` | 1.0.1 | 에이전트 3종 | 논문 문헌·특허 선행기술·레퍼런스 구현 조사 |
 | `secure-coding-plugin` | 1.0.8 | 스킬 7종 + 에이전트 1종 + 훅 1종 | 한국 전자정부 SW 개발보안(시큐어코딩) 공식 가이드 레퍼런스 + OWASP MASVS·ASVS 국제표준 보완 |
 | `project-board` | 1.0.4 | mod(훅 모듈) 1종 | 오른쪽 패널에 로드맵 진행 단계·남은 작업과 예상 소요·개발용어·결정 사항(현재/지난/앞으로)·세션 시작 대비 변경 표시 |
-| `workflow-policy-plugin` | 1.0.14 | 스킬 5종 + 에이전트 2종 + 훅 1종 | 전역 CLAUDE.md 상세판 — 서브에이전트 위임·코드 작성 리뷰 절차·문서 정책·AskUserQuestion·macOS 파일 함정 + Agent `subagent_type` 누락 차단·`name`(팀원) 수명 안내 |
+| `workflow-policy-plugin` | 1.0.15 | 스킬 5종 + 에이전트 2종 + 훅 1종 | 전역 CLAUDE.md 상세판 — 서브에이전트 위임·코드 작성 리뷰 절차·문서 정책·AskUserQuestion·macOS 파일 함정 + Agent `subagent_type` 누락 차단·`name`(팀원) 수명 안내 |
 
 ---
 
@@ -227,12 +227,12 @@ python3 $G report results.json --campaign kor -o report.md     # rc 0 = 전부 p
 
 ```bash
 S=skills/session-coordinator/scripts/coordinator.py
-python3 $S snapshot --registry session-registry.json                 # 세션마다 %·대화 상자·입력란·상태·effort·마지막 응답
+python3 $S snapshot --registry session-registry.json                 # 세션마다 %·대화 상자·입력란·상태·effort·문맥 토큰·유휴 분(▲유휴압축)·마지막 응답
 python3 $S check --registry session-registry.json --session app --expect-head <sha>   # 주입 조건 검사(통과 0·불통과 1)
 python3 $S extract docs/handoffs/<handoff>.md --header "[coord 자동 재개 — 사용자 상시 승인 …]" -o resume.txt
 ```
 
-스크립트는 판독·검사만 하고 tmux 입력은 보내지 않습니다(판단과 입력은 SKILL.md 절차대로 조율 세션이 함). 판독하지 못한 값은 모두 불통과이고, pane 의 claude cwd 가 대장과 다르면(낡은 pane id) 거부합니다.
+스크립트는 판독·검사만 하고 tmux 입력은 보내지 않습니다(판단과 입력은 SKILL.md 절차대로 조율 세션이 함). 판독하지 못한 값은 모두 불통과이고, pane 의 claude cwd 가 대장과 다르면(낡은 pane id) 거부합니다. 1.0.39 부터 snapshot 은 jsonl usage 로 실제 문맥 토큰·유휴 분을 함께 보여 주고, 문맥이 대장 `idle_compact_min_tokens`(기본 200k) 이상이면 `▲유휴압축` 을 붙입니다 — 상태줄 70% 전에도 약 54분 유휴 뒤 압축(idleCompaction)되기 때문입니다.
 
 **트리거 표현:**
 - "세션 감시", "여러 세션 관리", "조율 세션", "자동 재개", "[준비됨]", "70% 통지"

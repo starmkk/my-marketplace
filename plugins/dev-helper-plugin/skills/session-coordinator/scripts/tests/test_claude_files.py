@@ -1,11 +1,12 @@
-"""claude_files 모듈 시험(F1~F6) — 세션 파일·jsonl 판독."""
+"""claude_files 모듈 시험(F1~F12) — 세션 파일·jsonl 판독·유휴 압축 표시."""
 
 from __future__ import annotations
 
 import json
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from session_coordinator import claude_files
@@ -20,11 +21,34 @@ def assistant(text: str, ts: str = "2026-12-02T00:40:00.000Z") -> str:
     return json.dumps({"type": "assistant", "timestamp": ts, "message": msg})
 
 
-def compact(ts: str, trigger: str) -> str:
-    meta = {"trigger": trigger, "preTokens": 300000, "postTokens": 24000}
+def compact(ts: str, trigger: str, post_tokens: int | None = 24000) -> str:
+    meta: dict[str, object] = {"trigger": trigger, "preTokens": 300000}
+    if post_tokens is not None:
+        meta["postTokens"] = post_tokens
     return json.dumps(
         {"type": "system", "subtype": "compact_boundary", "timestamp": ts, "compactMetadata": meta}
     )
+
+
+def usage_rec(ts: str, tokens: tuple[int, int, int, int], **extra: object) -> str:
+    """assistant 기록 — tokens = (input, cache_creation, cache_read, output)."""
+    keys = (
+        "input_tokens",
+        "cache_creation_input_tokens",
+        "cache_read_input_tokens",
+        "output_tokens",
+    )
+    msg = {
+        "role": "assistant",
+        "model": extra.pop("model", "claude-opus-5-5"),
+        "content": [{"type": "text", "text": "응답"}],
+        "usage": dict(zip(keys, tokens)),
+    }
+    return json.dumps({"type": "assistant", "timestamp": ts, "message": msg, **extra})
+
+
+def local(year: int, month: int, day: int, hour: int, minute: int) -> datetime:
+    return datetime(year, month, day, hour, minute, tzinfo=timezone.utc).astimezone()
 
 
 EFFORT = (
@@ -75,6 +99,53 @@ class SummarizeJsonlTest(unittest.TestCase):
         s = claude_files.summarize_jsonl([assistant("응답"), reload])
         self.assertIsNone(s.last_compact)
         self.assertIsNone(s.compact_trigger)
+
+
+class ContextTokensTest(unittest.TestCase):
+    def test_f9_context_is_last_real_usage_four_key_sum(self) -> None:
+        lines = [
+            usage_rec("2026-12-05T06:00:00Z", (2, 500, 200000, 1200)),
+            usage_rec("2026-12-05T06:01:00Z", (0, 0, 0, 0), model="<synthetic>"),
+            usage_rec("2026-12-05T06:02:00Z", (5, 0, 900000, 10), isSidechain=True),
+        ]
+        s = claude_files.summarize_jsonl(lines)
+        self.assertEqual(s.context_tokens, 201702)
+        self.assertEqual(s.context_time, local(2026, 12, 5, 6, 0))
+
+    def test_f10_compact_resets_context_to_post_tokens_or_unknown(self) -> None:
+        before = usage_rec("2026-12-05T06:00:00Z", (2, 0, 300000, 100))
+        s = claude_files.summarize_jsonl([before, compact("2026-12-05T06:54:00Z", "auto")])
+        self.assertEqual((s.context_tokens, s.context_time), (24000, local(2026, 12, 5, 6, 54)))
+        no_post = compact("2026-12-05T06:54:00Z", "auto", post_tokens=None)
+        s = claude_files.summarize_jsonl([before, no_post])
+        self.assertEqual((s.context_tokens, s.context_time), (None, local(2026, 12, 5, 6, 54)))
+
+
+class IdleCompactNoteTest(unittest.TestCase):
+    T0 = datetime(2026, 12, 5, 6, 0, tzinfo=timezone.utc)
+    BASE = claude_files.JsonlSummary(
+        last_text="", last_time=None, effort=None, context_tokens=200000, context_time=T0
+    )
+
+    def test_f11_mark_at_threshold_and_floor_below(self) -> None:
+        later = self.T0 + timedelta(minutes=12, seconds=59)
+        self.assertEqual(
+            claude_files.idle_compact_note(self.BASE, later, 200000),
+            " 문맥=200k 유휴=12분 ▲유휴압축",
+        )
+        below = replace(self.BASE, context_tokens=199999)
+        self.assertEqual(
+            claude_files.idle_compact_note(below, later, 200000), " 문맥=199k 유휴=12분"
+        )
+
+    def test_f12_unknown_values_and_clock_skew(self) -> None:
+        empty = claude_files.JsonlSummary(last_text="", last_time=None, effort=None)
+        self.assertEqual(claude_files.idle_compact_note(empty, self.T0, 200000), " 문맥=? 유휴=?")
+        earlier = self.T0 - timedelta(minutes=3)
+        self.assertEqual(
+            claude_files.idle_compact_note(self.BASE, earlier, 200000),
+            " 문맥=200k 유휴=0분 ▲유휴압축",
+        )
 
 
 class PathsTest(unittest.TestCase):

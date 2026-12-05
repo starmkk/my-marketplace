@@ -14,6 +14,7 @@ import argparse
 import os
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -90,6 +91,7 @@ def cmd_snapshot(reg: Registry) -> int:
     procs = list_procs()
     claude_pids = _claude_pids(procs)
     t = reg.thresholds
+    now = datetime.now().astimezone()
     for entry in reg.sessions:
         raw = _capture(entry.pane)
         pct = screen.parse_context_pct(raw)
@@ -107,10 +109,15 @@ def cmd_snapshot(reg: Registry) -> int:
         if summary and summary.last_compact:
             stamp = summary.last_compact.strftime("%m-%d %H:%M:%S")
             compacted = f" 압축={stamp}({summary.compact_trigger or '?'})"
+        idle = (
+            claude_files.idle_compact_note(summary, now, t.idle_compact_min_tokens)
+            if summary
+            else ""
+        )
         print(
             f"{entry.pane} {entry.name} {pct if pct is not None else '?'}%{flag} "
             f"| dlg={int(screen.has_dialog(raw))} lim={int(screen.has_usage_limit(raw))} "
-            f"input={screen.input_state(raw)} | {state} effort={effort}{compacted} "
+            f"input={screen.input_state(raw)} | {state} effort={effort}{compacted}{idle} "
             f"{when} | {summary.last_text if summary else ''}"
         )
     return 0

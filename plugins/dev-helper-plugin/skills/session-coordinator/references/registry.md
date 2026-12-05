@@ -10,7 +10,7 @@
 | `coordinator` | 예 | 조율 세션 이름(`ListAgents` 이름) — 재개 머리 줄에 씀 |
 | `approved` | 아니오 | 사용자 상시 승인 기록(시각·범위·어느 창에서). 비어 있으면 `check` 의 「승인」 이 불통과 — 감시·통지만. 예시 파일은 일부러 비워 둠(복사만으로 승인되지 않게) |
 | `sessions` | 예 | 감시 대상 목록(아래) |
-| `thresholds` | 아니오 | `notify_pct`(70) · `remind_pct`(85) · `defer_max_pct`(50) — `0 < defer < notify < remind ≤ 100` |
+| `thresholds` | 아니오 | `notify_pct`(70) · `remind_pct`(85) · `defer_max_pct`(50) — `0 < defer < notify < remind ≤ 100`. `idle_compact_min_tokens`(200000) — 유휴 압축 최소 문맥, `≥ 100000`(Claude Code 하한). 세션들의 `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS` 와 맞춤 — snapshot `▲유휴압축` 문턱 |
 | `forbidden_cmdline_patterns` | 아니오 | 조율 세션 자신의 명령줄에도 넣지 않을 글자(측정 하네스가 대기하는 이름 등) — 사람·모델이 지키는 목록 |
 | `allow_cmdline_patterns` | 아니오 | 조건 ④ 에서 「일하는 프로세스」 로 세지 않을 추가 정규식(기본 = MCP·언어 서버). `python` 같은 넓은 패턴은 측정 프로세스를 숨기므로 쓰지 않음 |
 | `protections` | 아니오 | 프로젝트 보호 규칙 메모(측정 중 금지 사항·단말 배정·빌드 차례 규칙) — 통지·판단 때 읽음 |

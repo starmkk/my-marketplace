@@ -177,6 +177,14 @@ Measured first-request size (median, 2026-11-10~17): Agent-tool `general-purpose
     30 s blocking wait above. While waiting, report in one line what is running and its
     expected end time (seen 2026-11-20: 7 wait failures on aip1, `sleep 45` blocked on aip2, and a
     user asking at 17:30 what the session was waiting for)
+  - Idle compaction (main session too): Claude Code compacts a 1-hour-cache session after about
+    54 idle minutes once its context is ≥ 200k tokens (`CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS`),
+    whatever the context-window % shows. Right before ending the turn to wait more than 45
+    minutes (background verify, measurement, mutation workflow, a reply) with context ≥ 200k: at a
+    milestone boundary write the handoff first (session-coordinator: handoff → [준비됨]); otherwise
+    accept the compaction and re-read the handoff and its conditions (holds, bans, turns) after it
+    (seen 2026-12-05: 80 of 81 auto-compactions came after 53.4–54.0 idle minutes, before any 70%
+    notice)
 - **The main session decides what is correct.** A subagent report is evidence; confirm its numbers
   and verdicts with a reproduction command or the original source (wrong comparison points have
   produced wrong conclusions before). Never assign judgment-critical work to a lower tier

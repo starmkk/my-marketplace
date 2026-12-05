@@ -1,4 +1,4 @@
-"""registry 모듈 시험(R1~R4) — 세션 대장 JSON 검증."""
+"""registry 모듈 시험(R1~R5) — 세션 대장 JSON 검증."""
 
 from __future__ import annotations
 
@@ -61,6 +61,15 @@ class RegistryTest(unittest.TestCase):
             parse_registry(bad)
         with self.assertRaisesRegex(ValueError, "없는 세션"):
             reg.find("nope")
+
+    def test_r5_idle_compact_min_tokens_default_and_floor(self) -> None:
+        self.assertEqual(parse_registry(minimal()).thresholds.idle_compact_min_tokens, 200000)
+        data = minimal()
+        data["thresholds"] = {"idle_compact_min_tokens": 150000}
+        self.assertEqual(parse_registry(data).thresholds.idle_compact_min_tokens, 150000)
+        data["thresholds"] = {"idle_compact_min_tokens": 99999}
+        with self.assertRaisesRegex(ValueError, "idle_compact_min_tokens"):
+            parse_registry(data)
 
 
 if __name__ == "__main__":
