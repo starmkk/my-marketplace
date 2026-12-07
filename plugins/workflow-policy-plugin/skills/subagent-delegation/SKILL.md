@@ -95,13 +95,24 @@ Measured first-request size (median, 2026-11-10~17): Agent-tool `general-purpose
   or one Bash that prints several files/ranges. Split work that would pass ~40 requests into stages
   with a short file hand-off (agents over 40 requests were 20% of agents and 46% of cost) — refute
   and judgment agents too: split their item list across stages
-  - Code-path fact-finding: split the questions into groups (by code path or module), one agent
-    per group, aiming at ≤ ~30 requests each — below the ~40 split because every file read stays
-    in its context. Not one agent per question (as in the bundle rule). One agent holding many
-    questions makes more requests as its context grows, so its cost rises as requests × context
-    (seen 2026-12-06: three opus fact-finders, each given several code-path questions, ran 55–59
-    requests at 210k–276k context; two of them cost ~1.5M input-equivalent each vs 0.79M for a
-    32-request sonnet fact-finder in the same workflow)
+  - Code-path fact-finding: split the questions into 2–3 groups (by code path or module), one
+    agent per group, aiming at ≤ ~30 requests each — below the ~40 split because every file read
+    stays in its context. Not one agent per question (as in the bundle rule)
+    - Before delegating, the main session gives every group the same list of shared files and
+      locations (path · line range), so no group searches for and re-reads the same files
+    - Model per group: `opus` for a group that interprets numbers or formats (dtype, precision,
+      thresholds, arithmetic); `sonnet` for a group that only collects locations or lists
+    - One agent holding many questions makes more requests as its context grows, so its cost
+      rises as requests × context (seen 2026-12-06: three opus fact-finders, each given several
+      code-path questions, ran 55–59 requests at 210k–276k context; two of them cost ~1.5M
+      input-equivalent each vs 0.79M for a 32-request sonnet fact-finder in the same workflow)
+    - More groups did not lower the total (seen 2026-12-06~07, WeSpeaker): with 5–6 groups
+      (opus 4–5 + sonnet 1–2) each agent kept near the request cap, yet fact-finding totals went
+      4.24M (L7, before this split rule) → 5.20 → 6.03 → 4.30 → 5.06 → 4.07M (L8–L11b), every
+      agent starting with a fresh code search; a diff review split into 29 + 34 requests cost
+      1.96M vs 1.83M for one 66-request review. Three `sonnet` groups (L12) cost 0.82M but
+      misreported one value — the fp16 value of eps 1e-7 as 5.96e-8, actually 1.19e-7 (caught by
+      the main session) — hence `opus` for numeric groups
 - **One core implementer per stage** (the Agent-tool implementer of core logic — the model the
   active profile assigns to it: `fable` by default, `opus` under `model-profile opus`): spawn a
   fresh implementer for each stage, with the previous stage's detail file as its hand-off. A
@@ -138,6 +149,16 @@ Measured first-request size (median, 2026-11-10~17): Agent-tool `general-purpose
   - Seen 2026-12-05, one mutation-verification workflow of 36.9M tokens: a refute agent polled a
     background pytest every few seconds ~480 times (19.2M cache reads), and three mutate agents
     repeated `timeout 570` blocking waits (37 rewrites after the 5-min cache expiry, 10.0M)
+  - Generating a large file in one response also runs past 5 minutes and expires the cache: write
+    a skeleton first, then fill it section by section (or function by function) with Edit,
+    keeping each request's output under ~20k tokens — plan drafts and revisions, implementation
+    and test files alike. The main session puts this rule in the prompt of every agent that writes
+    a large file (plan, implementation, test). Seen 2026-11-28~12-07 in WeSpeaker (24 cases):
+    whole-file Writes of 30–97k output tokens took over 5 minutes (up to 820 s), and the next
+    request rewrote the whole 160–395k context with no cache read (≈ 7.7M in all); two in a row
+    chain (one implementer: 0.39 + 0.49 = 0.88M); the largest, a revised PLAN of 97k output, took
+    820 s. The plan-draft stage repeated it in five consecutive rounds (L8–L11b), and
+    implementation and test files in 5 cases
 - **Model by difficulty** (default profile; the `dev-helper-plugin:model-profile` skill, invoked only
   on user request, replaces this assignment for the session) —
   `haiku`: mechanical substitution, file listing, format conversion ·
