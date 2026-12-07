@@ -129,7 +129,12 @@ Measured first-request size (median, 2026-11-10~17): Agent-tool `general-purpose
   - Workflow agents follow the same rule: long runs (mutation runners, bundled test suites) are
     launched by the main session in the background; agents only design and judge
   - An agent that must wait on a run repeats a blocking wait of at most 4 min 30 s per call
-    (e.g. `timeout 270 tail --pid=<pid> -f /dev/null`) — never status polling every few seconds
+    (e.g. `timeout 270 tail --pid=<pid> -f /dev/null` with the Bash `timeout: 280000`) — never
+    status polling every few seconds
+  - The Bash tool's `timeout` is in milliseconds; without it a call moves to the background at
+    120 s (the command keeps running), so a wait or run over 2 minutes needs `timeout` set above
+    it (max 600000). Seen 2026-12-05 in voiceguard: 5 calls without `timeout` moved at 120 s, one
+    `timeout: 180000` at 180 s (taken for a 3-minute harness limit) and `timeout: 590` at 0.59 s
   - Seen 2026-12-05, one mutation-verification workflow of 36.9M tokens: a refute agent polled a
     background pytest every few seconds ~480 times (19.2M cache reads), and three mutate agents
     repeated `timeout 570` blocking waits (37 rewrites after the 5-min cache expiry, 10.0M)
