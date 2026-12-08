@@ -39,6 +39,19 @@ check "괄호 서브셸" "${tmp}/novenv" "(cd ${tmp}/withvenv && python3 -m pyte
 check "activate 후 pytest 는 통과" "${tmp}/withvenv" "source .venv/bin/activate && pytest -q" pass
 check "pytest 아닌 python" "${tmp}/withvenv" "python3 -c 'print(1)'" pass
 check "비대상 명령" "${tmp}/withvenv" "ls -la" pass
+# 2026-12-05~07 오탐 10건 유형 — 따옴표 속 | 와 heredoc 본문, 그리고 개행·줄 이음 분할
+check "따옴표 속 | 의 pytest(grep 패턴)" "${tmp}/withvenv" \
+  'ls .venv/bin | grep -E "ruff|pytest|python$" && .venv/bin/python -m pytest 2>&1 | tail -3' pass
+check "heredoc python3 편집 뒤 venv pytest" "${tmp}/withvenv" \
+  $'python3 - <<\'EOF\'\np=\'t.py\'\ns=open(p).read()\nEOF\n.venv/bin/python -m pytest -q' pass
+check "heredoc 본문(짝 없는 따옴표·끝 \\) 뒤 시스템 pytest" "${tmp}/withvenv" \
+  $'python3 - <<\'EOF\'\n# don\'t touch\nx = 1 \\\nEOF\npython3 -m pytest -q' deny
+check "개행으로 나뉜 cd 뒤 pytest" "${tmp}/novenv" $'cd '"${tmp}"$'/withvenv\npython3 -m pytest' deny
+check "<<- 탭 종결자 뒤 시스템 pytest" "${tmp}/withvenv" \
+  $'cat <<-EOF\n\tit\'s\n\tEOF\npython3 -m pytest' deny
+check "닫히지 않은 따옴표는 통과" "${tmp}/withvenv" "python3 -m pytest -k 'x" pass
+check "줄 이음 뒤 pytest 인자는 통과" "${tmp}/withvenv" $'.venv/bin/pip install \\\n  pytest' pass
+check "<<< 는 heredoc 아님" "${tmp}/withvenv" $'cat <<< "x"\npython3 -m pytest' deny
 out="$(printf '{broken' | python3 "${HOOK}")"; rc=$?
 if [[ "${rc}" -eq 0 && -z "${out}" ]]; then pass=$((pass + 1)); else echo "FAIL 깨진 입력"; fail=$((fail + 1)); fi
 echo "passed=${pass} failed=${fail}"
