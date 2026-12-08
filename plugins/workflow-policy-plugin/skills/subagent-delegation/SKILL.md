@@ -139,9 +139,12 @@ Measured first-request size (median, 2026-11-10~17): Agent-tool `general-purpose
   requests, mean context per stage 139k→923k, one auto-compaction, 74% of its cache reads were
   context carried over from earlier stages, 6 full-context rewrites after >5-min gaps between
   messages)
-  - Under `model-profile adviser` the `fable` guide writer and answerers are not implementers and
-    are never continued: one fresh `fable` per guide unit (writes `impl-guide.md`) and one per
-    question (reads the question file, writes one answer file). An `opus` implementer that stops
+  - Under `model-profile adviser` the `fable` guide writer, answerers and pitfall checker are not
+    implementers and are never continued: one fresh `fable` per guide unit (writes
+    `impl-guide.md`), one per question (reads the question file, writes one answer file) and one
+    per finished stage for the pitfall check (reads the notes' pitfall table and the functions it
+    points to, not the whole diff; runs beside the diff review and its findings join the stage's
+    one fix round). An `opus` implementer that stops
     on a question ends its run, not the stage: a fresh `opus` resumes the same stage from its
     notes, the files and the answer, so the one continuation round stays for the stage's review
     findings. Question cap, file forms and agent labels: `dev-helper-plugin:model-profile`
