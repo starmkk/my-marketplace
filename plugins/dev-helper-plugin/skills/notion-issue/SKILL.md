@@ -33,6 +33,10 @@ allowed-tools: Bash(hostname)
 | `생성일` | 자동 기록되는 등록일 — 쓰지 않는다 |
 
 - 표가 정본이다. DB 를 미리 fetch 하지 않고, 속성·옵션 오류 때만 이슈 DB 를 fetch 해 재시도·보고한다
+- `영역` 에 새 옵션(새 프로젝트명)을 넣을 때는 이슈 DB 를 fetch 해 기존 옵션을 확인하고
+  `notion-update-data-source` 의 `ALTER COLUMN "영역" SET MULTI_SELECT(...)` 에 기존 옵션 전부와 새
+  옵션을 함께 나열한다 — 빠진 옵션은 삭제된다(이름이 같은 기존 옵션은 id 유지). (2026-12-08
+  WeSpeaker: 「프로젝트명 옵션 추가」 만 보고 첫 등록이 실패, 기존 5 옵션 + `WeSpeaker` 로 해결)
 - ToolSearch 는 한 번에 필요한 것만 — 등록 `notion-search`·`notion-create-pages`, 갱신
   `notion-update-page`(링크 모름 → `notion-search`, 완료·진행중 해제 → `notion-fetch`, 진행중 해제 →
   `notion-query-data-sources`), 목록 `notion-query-data-sources`. 여러 경로가 보이면 합집합
