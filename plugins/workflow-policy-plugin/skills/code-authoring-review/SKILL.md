@@ -57,5 +57,12 @@ YAGNI covers features not yet needed, never checking that what was built is corr
   skip it when the adversarial verification perspectives already cover the same question
 - Never accept or dismiss a review wholesale: state which findings are accepted or rejected, each
   with its reason
+- Reproduce the factual premise of a ruling before making it ("cannot be tested without changing
+  the host", "the file already does X"): run the command or read the source. A reviser copies a
+  ruling's wording as is, so a wrong premise or loose wording goes straight into the revision
+  (seen 2026-12-08 in WeSpeaker: ruling J17 dropped a comma-locale test as "impossible without
+  changing the host", but `localedef` + `LOCPATH` builds the locale with no host install — a
+  verification agent caught it; ruling J3's "clean clone of HEAD" was carried verbatim into the
+  plan, where the pre-commit stage gate would have checked the previous commit)
 - Same test as YAGNI Misapplication: accept findings about things that fail silently; defer those
   that merely become inconvenient later (e.g. pre-splitting unwritten code into many modules)

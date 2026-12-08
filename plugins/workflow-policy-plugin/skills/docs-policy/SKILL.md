@@ -2,7 +2,7 @@
 name: docs-policy
 description: >
   문서 정책 상세 — docs/ 카테고리 하위폴더 저장 절차와 표준 카테고리, 메인(≤500줄)+상세 파일
-  분할 규칙과 무손실 분할, 계획서는 계약만 기술하는 규칙과 계획서 파일 위치, 계획서 작성 전 기록된
+  분할 규칙과 무손실 분할, 계획서는 계약만 기술하는 규칙·초안 분량 예산과 계획서 파일 위치, 계획서 작성 전 기록된
   결정 조회, 일일 dev-log 작성 시점·기록 항목을 다룬다.
   docs/ 아래에 .md 를 만들거나 옮길 때, 스펙·설계·계획서를 작성하거나 500줄을 넘겨 분할할 때,
   PLAN.md·report.md 위치를 정할 때, 사용자에게 넘기는 보고서를 쓸 때, dev-log 를 쓰거나 마일스톤을
@@ -53,6 +53,14 @@ Specs, designs, and plans (`.md`) keep a **main file ≤ 500 lines**; anything l
   Multi-phase development: `<YYYY-MM-DD>-<topic>-plan.md` in the project's plan folder
   (`docs/dev-plans/<category>/`, else `docs/plans/`). Single task or measurement:
   `experiments/<YYYY-MM-DD>-<topic>/PLAN.md`, results in `report.md` of the same folder
+- **Plan draft budget**: aim a draft at ~60% of the 500-line cap (≈ 300 lines) and ≈ 30k
+  characters — a Korean line runs long, so count characters too — and put both numbers in the
+  drafting agent's prompt. Reference the canonical design or earlier plan by § instead of
+  restating it, and keep revision history in `experiments/` (review judgments, revision
+  mappings), not at the head of the plan (seen 2026-12-08 in WeSpeaker: the P2 and P3 plans sat
+  at 478–486 lines, up to 53k characters, against the cap; with a 300-line · 30k-character
+  budget in its prompt the P4 draft came out at 269 lines, 282 after two revisions, and its
+  reviews still found 4 High issues)
 - **Look up recorded decisions before writing a plan or spec**: search the project's `docs/`
   (dev-logs, design, handoffs) and the topic's `experiments/*/report.md` for its keywords (model,
   runtime option, file names) and carry every frozen decision (settings, chosen/rejected options,

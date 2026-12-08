@@ -84,6 +84,10 @@ Measured first-request size (median, 2026-11-10~17): Agent-tool `general-purpose
   - implement/fix stages → `workflow-policy-plugin:wf-worker` (Bash·Read·Edit·Write);
     review/investigate/verify stages → `workflow-policy-plugin:wf-reader` (Bash·Read); keep a
     specialist type (e.g. `code-quality-plugin:strategic-code-reviewer`) where its rules are the point
+  - A review or verify stage that must write its own record file (findings, cross-check notes)
+    → `wf-worker`: `wf-reader` cannot write, so it returns the record in its result field and
+    the main session has to copy it out (seen 2026-12-08 in WeSpeaker: a plan cross-check
+    agent's `revise2-verify.md`)
   - Write the plugin prefix. In a Workflow an unprefixed or unknown `agentType` fails with
     `agent type ... not found` (seen 2026-11-17; a process started before the plugin install also
     fails — restart it); in a skill's `agent:` frontmatter it silently falls back to the full
@@ -158,7 +162,7 @@ Measured first-request size (median, 2026-11-10~17): Agent-tool `general-purpose
     request rewrote the whole 160–395k context with no cache read (≈ 7.7M in all); two in a row
     chain (one implementer: 0.39 + 0.49 = 0.88M); the largest, a revised PLAN of 97k output, took
     820 s. The plan-draft stage repeated it in five consecutive rounds (L8–L11b), and
-    implementation and test files in 5 cases
+    implementation and test files in at least 7 cases
 - **Model by difficulty** (default profile; the `dev-helper-plugin:model-profile` skill, invoked only
   on user request, replaces this assignment for the session) —
   `haiku`: mechanical substitution, file listing, format conversion ·
