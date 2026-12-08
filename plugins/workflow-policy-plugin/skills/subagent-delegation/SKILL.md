@@ -118,7 +118,8 @@ Measured first-request size (median, 2026-11-10~17): Agent-tool `general-purpose
       misreported one value — the fp16 value of eps 1e-7 as 5.96e-8, actually 1.19e-7 (caught by
       the main session) — hence `opus` for numeric groups
 - **One core implementer per stage** (the Agent-tool implementer of core logic — the model the
-  active profile assigns to it: `fable` by default, `opus` under `model-profile opus`): spawn a
+  active profile assigns to it: `fable` by default, `opus` under `model-profile opus` or
+  `adviser`): spawn a
   fresh implementer for each stage, with the previous stage's detail file as its hand-off. A
   stage is one implementation unit in the reviewer rule's sense — one plan step sized under the
   ~40-request split — and ends at its commit, or, with no commit, at the report the main session
@@ -138,6 +139,12 @@ Measured first-request size (median, 2026-11-10~17): Agent-tool `general-purpose
   requests, mean context per stage 139k→923k, one auto-compaction, 74% of its cache reads were
   context carried over from earlier stages, 6 full-context rewrites after >5-min gaps between
   messages)
+  - Under `model-profile adviser` the `fable` guide writer and answerers are not implementers and
+    are never continued: one fresh `fable` per guide unit (writes `impl-guide.md`) and one per
+    question (reads the question file, writes one answer file). An `opus` implementer that stops
+    on a question ends its run, not the stage: a fresh `opus` resumes the same stage from its
+    notes, the files and the answer, so the one continuation round stays for the stage's review
+    findings. Question cap, file forms and agent labels: `dev-helper-plugin:model-profile`
 - **No command over 5 minutes inside an agent**: the prompt cache expires after 5 idle minutes and
   the next request rewrites the whole context (128 misses, 7.3% of workflow cost). Long builds/tests
   run from the main session in the background, or are split
