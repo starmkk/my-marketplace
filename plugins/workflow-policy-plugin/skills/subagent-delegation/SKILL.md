@@ -118,8 +118,8 @@ Measured first-request size (median, 2026-11-10~17): Agent-tool `general-purpose
       misreported one value — the fp16 value of eps 1e-7 as 5.96e-8, actually 1.19e-7 (caught by
       the main session) — hence `opus` for numeric groups
 - **One core implementer per stage** (the Agent-tool implementer of core logic — the model the
-  active profile assigns to it: `fable` by default, `opus` under `model-profile opus` or
-  `adviser`): spawn a
+  active profile assigns to it: `opus` by default (`adviser`) and under `model-profile opus`,
+  `fable` under `model-profile fable`): spawn a
   fresh implementer for each stage, with the previous stage's detail file as its hand-off. A
   stage is one implementation unit in the reviewer rule's sense — one plan step sized under the
   ~40-request split — and ends at its commit, or, with no commit, at the report the main session
@@ -139,8 +139,9 @@ Measured first-request size (median, 2026-11-10~17): Agent-tool `general-purpose
   requests, mean context per stage 139k→923k, one auto-compaction, 74% of its cache reads were
   context carried over from earlier stages, 6 full-context rewrites after >5-min gaps between
   messages)
-  - Under `model-profile adviser` the `fable` guide writer and answerers are not implementers and
-    are never continued: one fresh `fable` per guide unit (writes `impl-guide.md`) and one per
+  - Under the default `adviser` profile the `fable` guide writer and answerers are not
+    implementers and are never continued: one fresh `fable` per guide unit (writes
+    `impl-guide.md`) and one per
     question (reads the question file, writes one answer file). An `opus` implementer that stops
     on a question ends its run, not the stage: a fresh `opus` resumes the same stage from its
     notes, the files and the answer, so the one continuation round stays for the stage's review
@@ -170,15 +171,22 @@ Measured first-request size (median, 2026-11-10~17): Agent-tool `general-purpose
     chain (one implementer: 0.39 + 0.49 = 0.88M); the largest, a revised PLAN of 97k output, took
     820 s. The plan-draft stage repeated it in five consecutive rounds (L8–L11b), and
     implementation and test files in at least 7 cases
-- **Model by difficulty** (default profile; the `dev-helper-plugin:model-profile` skill, invoked only
-  on user request, replaces this assignment for the session) —
+- **Model by difficulty** (default profile = `adviser`, user decision 2026-12-10; the
+  `dev-helper-plugin:model-profile` skill, invoked only on user request, switches the session to
+  `opus` or to `fable` — the former default, with a `fable` core-logic implementer) —
   `haiku`: mechanical substitution, file listing, format conversion ·
   `sonnet`: porting, non-core implementation (glue/wiring, CLI I/O, build files, JNI/Java
   boilerplate), tests, peripheral scripts (build, data prep), doc drafts, source
-  cross-checks, number recomputation · `opus`: root cause analysis, conflicting evidence,
-  adversarial review · `fable`: plans and design decisions, **core-logic implementation** (a
-  module's central algorithm/public API, with its TDD tests), and escalation when opus produced an
-  unreliable or conflicting result or a wrong verdict is very costly
+  cross-checks, number recomputation · `opus`: **core-logic implementation** (a module's central
+  algorithm/public API, with its TDD tests — a fresh one per stage), review fixes, root cause
+  analysis, conflicting evidence, adversarial review and diff review (an `opus` other than the
+  implementer) · `fable`: plans and design decisions, implementation guides (`impl-guide.md`, a
+  fresh one per guide unit), question answers (a fresh one per question), and escalation when
+  opus produced an unreliable or conflicting result or a wrong verdict is very costly
+  - `fable` does not review implementation diffs. The procedure (design consult → guide →
+    implement → question → review → fix), file forms, question cap and labels are in the adviser
+    sections of `dev-helper-plugin:model-profile` — consult it with `adviser` (keeps the
+    default, not a switch) before a core-logic stage
   - Work whose mistake would pass silently (e.g. archive export rules in a build file) is
     core-logic regardless of file type
   - Pass `model` on every Agent call and workflow stage (omitted = inherits the main session model)

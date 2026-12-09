@@ -1,12 +1,14 @@
 ---
 name: model-profile
 description: >
-  서브에이전트 모델 배정 프로필을 세션 단위로 전환하는 스킬. 기본(fable 넓게)은 전역 CLAUDE.md 에
-  있어 호출 없이 항상 적용되고, 이 스킬은 opus 위주(fable 은 에스컬레이션 전용) 배정 또는
-  adviser 배정(fable = 설계·구현 지침·질의 응답, opus = 핵심 구현 — 옵트인 시범·효과 측정 기록)을
-  적용한다. 사용자가 "opus 위주로", "fable 역할 좁혀서", "opus+sonnet 조합으로", "adviser 로",
-  "fable 지침·opus 구현", "모델 프로필 전환" 을 명시적으로 요청할 때만 사용하라. 사용자 요청 없이
-  스스로 호출하지 않는다.
+  서브에이전트 모델 배정 프로필을 세션 단위로 전환하는 스킬. 기본 = adviser(fable = 계획·설계·구현
+  지침·질의 응답, opus = 핵심 구현 — 2026-12-10 사용자 결정 전역 기본)로 전역 CLAUDE.md 에 있어
+  호출 없이 항상 적용되고, 이 스킬은 opus 위주(fable 은 에스컬레이션 전용) 배정 또는 fable 배정(옛
+  기본 — fable 이 핵심 구현)으로 바꾸거나 adviser 로 되돌린다. adviser 진행·지침 꼴·질의·label 의
+  정본도 이 스킬에 있다. 사용자가 "opus 위주로", "fable 역할 좁혀서", "opus+sonnet 조합으로",
+  "fable 로 구현", "옛 기본으로", "adviser 로", "모델 프로필 전환" 을 명시적으로 요청할 때만 전환하라.
+  사용자 요청 없이 다른 프로필로 전환하지 않는다 — 핵심 구현 단계 전에 기본 진행을 확인하려
+  `adviser` 로 부르는 것은 전환이 아니다.
 argument-hint: "[opus|adviser|fable]"
 ---
 
@@ -16,11 +18,12 @@ argument-hint: "[opus|adviser|fable]"
 `Model by difficulty`)만 세션 단위로 교체함. 그 외 규칙(위임 기준,
 번들링, `model` 명시, 조용히 통과하는 실수 = 핵심 로직, effort, 보고 형식)은 그대로 적용.
 
-- `fable`(기본 프로필) = 전역 CLAUDE.md·`subagent-delegation` 의 배정 그대로 — 이 스킬을 호출하지
-  않아도 항상 적용됨. 이 스킬은 opus 위주로 바꾸거나(`opus`), adviser 시범을 켜거나(`adviser`),
-  되돌릴 때(`fable`)만 필요
-- 전환은 이 대화에만 적용 — `/clear`·새 세션 뒤에는 기본(fable). 재개 뒤에도 유지하려면
-  session-coordinator 대장 `step2` 에 `/dev-helper-plugin:model-profile opus`(또는 `adviser` —
+- `adviser`(기본 프로필 — 사용자 결정 2026-12-10) = 전역 CLAUDE.md·`subagent-delegation` 의 배정
+  그대로 — 이 스킬을 호출하지 않아도 항상 적용됨. 진행·지침 꼴·질의·label 정본 = 아래 adviser 절
+  (핵심 구현 단계 전에 `adviser` 로 불러 확인 — 배정은 그대로). 전환은 opus 위주(`opus`)·옛 기본
+  (`fable`)으로 바꾸거나 기본으로 되돌릴 때(`adviser`)만
+- 전환은 이 대화에만 적용 — `/clear`·새 세션 뒤에는 기본(adviser). 재개 뒤에도 유지하려면
+  session-coordinator 대장 `step2` 에 `/dev-helper-plugin:model-profile opus`(또는 `fable` —
   수동 재개면 §10 을 붙여넣기 전에 같은 명령)
 - 어느 프로필이든 핵심 구현자(그 프로필에서 핵심 로직을 맡은 모델)는 단계마다 새로 띄움 —
   `subagent-delegation` "One core implementer per stage"
@@ -30,8 +33,8 @@ argument-hint: "[opus|adviser|fable]"
 | 인자 | 동작 |
 |---|---|
 | `opus` 또는 없음 | 이 세션 끝까지 아래 opus 위주 배정 적용 |
-| `adviser` | 이 세션 끝까지 아래 adviser 배정·진행·기록 적용(옵트인 시범 — 전역 기본 아님) |
-| `fable` | 전역 CLAUDE.md 기본 배정으로 복귀(`opus`·`adviser` 해제) |
+| `adviser` | 전역 CLAUDE.md 기본(adviser) 배정·진행·기록으로 복귀(`opus`·`fable` 해제) — 이미 기본이면 바뀌는 것 없음 |
+| `fable` | 이 세션 끝까지 아래 fable 배정(옛 기본) 적용 |
 
 ## opus 위주 배정
 
@@ -45,25 +48,39 @@ argument-hint: "[opus|adviser|fable]"
 - 핵심 로직의 반박 검토는 구현 에이전트와 다른 새 opus 에이전트가 수행
 - 계획서 작성 주체(전역 CLAUDE.md·docs-policy 의 "agent tier assigned to plans")도 이 표를 따름 → opus
 
-## adviser 배정
+## fable 배정(옛 기본)
 
-- 목적: 핵심 구현의 fable 몫을 구현 지침·질의 응답으로 줄이고 구현은 opus 가 맡음(사용자 결정
-  2026-12-07 — 옵트인 · 시범 측정 뒤 전역 기본 전환 여부를 사용자에게 다시 질의)
+- 2026-12-10 전까지의 전역 기본 — 핵심 구현을 fable 이 맡음(옵트인)
 
 | 모델 | 담당 |
 |---|---|
-| `haiku` | 기본과 같음(기계적 치환, 파일 목록, 형식 변환) |
-| `sonnet` | 기본과 같음(포팅, 비핵심 구현, 테스트, 주변 스크립트, 문서 초안, 소스 대조, 수치 재계산) |
+| `haiku` | 기계적 치환, 파일 목록, 형식 변환 |
+| `sonnet` | 포팅, 비핵심 구현(배선·CLI I/O·빌드 파일·JNI/Java 보일러플레이트), 테스트, 주변 스크립트(빌드·데이터 준비), 문서 초안, 소스 대조, 수치 재계산 |
+| `opus` | 원인 분석, 상충 근거 판정, 반박 검토 |
+| `fable` | 계획·설계 결정, **핵심 로직 구현**(모듈 중심 알고리즘·공개 API + 그 TDD 테스트), opus 결과가 불신·상충이거나 오판 비용이 매우 클 때의 에스컬레이션 |
+
+- 구현 지침·질의 파일·`adviser-log.md` 없음 — 핵심 구현자(fable)가 확정 계획·설계 협의 결과에서 바로 구현
+
+## adviser 배정(기본)
+
+- 목적: 핵심 구현의 fable 몫을 구현 지침·질의 응답으로 줄이고 구현은 opus 가 맡음(사용자 결정
+  2026-12-07 옵트인 시범 → 짝 비교 최종 「효과 있음」(fable 원 토큰 감소) → 2026-12-10 사용자 결정 =
+  전역 기본)
+
+| 모델 | 담당 |
+|---|---|
+| `haiku` | fable 배정과 같음(기계적 치환, 파일 목록, 형식 변환) |
+| `sonnet` | fable 배정과 같음(포팅, 비핵심 구현, 테스트, 주변 스크립트, 문서 초안, 소스 대조, 수치 재계산) |
 | `opus` | **핵심 로직 구현**(구현 단계마다 새로 · TDD 테스트 포함), 리뷰 반영, 원인 분석, 상충 근거 판정, 반박 검토·diff 리뷰(구현자와 다른 opus) |
 | `fable` | 계획·설계 결정, **구현 지침**(지침 단위마다 새로), **질의 응답**(질의마다 새로), 에스컬레이션 |
 
-- 기본 프로필과 다른 자리 = 핵심 로직 구현(fable → opus)과 fable 의 새 일(구현 지침·질의 응답)뿐.
-  계획서 작성 주체는 기본 그대로 fable
+- 옛 기본(fable 배정)과 다른 자리 = 핵심 로직 구현(fable → opus)과 fable 의 새 일(구현 지침·질의
+  응답)뿐. 계획서 작성 주체는 그대로 fable
 - fable 은 구현 diff 를 검토하지 않음 — diff 검토 = 구현자와 다른 opus + strategic 구조 리뷰
 - 조율(단계 배분·리뷰 판정·반영 결정·질의 중계)은 메인 세션 몫 — fable 은 지침·답 파일로만 개입
 - 구현 뒤 fable 함정 대조 점검(v2 — dev-helper 1.0.43)은 보류(사용자 결정 2026-12-08 · C1 소급 재현 = opus
   리뷰와 겹침이 크고 fable 사용 +27~41 %) — 다시 넣는 것은 사용자 결정
-- 설계 협의·diff 리뷰·lint·시험 등 검증 단계는 줄이지 않음 · 시범이 계획의 판정 기준을 바꾸지 않음
+- 설계 협의·diff 리뷰·lint·시험 등 검증 단계는 줄이지 않음 · adviser 가 계획의 판정 기준을 바꾸지 않음
 
 ## adviser 진행
 
@@ -76,8 +93,7 @@ argument-hint: "[opus|adviser|fable]"
    - 쓰기 묶음: 지침(≤ ~260 줄 — 출력 ≤ ~20k)은 Write 1 회, 확인 뒤 고침은 Edit ≤ 2 회에 묶음. 골격 뒤
      절 단위 Edit 금지 — 지침은 `subagent-delegation` 큰 파일 규칙(골격·절 단위 분할)의 대상이 아님
      (12-09 검토: 절마다 1 요청이 150~200k 문맥을 다시 읽어 쓰기 단계 = 지침 캐시 읽기의 41~60 %)
-   - 위 두 줄 = adviser v1.1(dev-helper 1.0.46 · 사용자 결정 2026-12-09). 효과 비교를 위해 사용자가 v1 꼴로
-     두기로 한 단계(예: 짝 비교의 adviser 단계)는 두 줄 없이 씀 — `measure.md` 머리에 꼴 판(v1 · v1.1)
+   - 위 두 줄 = adviser v1.1(dev-helper 1.0.46 · 사용자 결정 2026-12-09)
 3. **구현**: 구현 단계마다 새 opus(`wf-worker`) — 지침을 먼저 전부 읽고 소유 파일만 씀 · TDD RED 묶음
    → GREEN · 단계 노트 · ≤ ~40 요청
 4. **질의**: 구현자는 계약 해석이 갈리거나 막힐 때만 `q<n>.md` 를 쓰고 status `question` 으로 멈춤
@@ -120,12 +136,13 @@ argument-hint: "[opus|adviser|fable]"
 
 - `<n>` = 회차 폴더 안 다음 번호(단계를 넘어 연번) · 답이 지침보다 우선 — 이어받는 구현자가 노트에 반영
 
-## 기록·label (효과 측정)
+## 기록·label
 
-- 사용자 지시(2026-12-08): 데이터를 쌓아 adviser 효과를 검증할 수 있게 관리 — 아래 꼴을 바꾸지 않음
+- 사용자 결정(2026-12-10): 기본 전환 뒤 회차 기록 = label 고정 꼴 + `adviser-log.md` 만 —
+  `measure.md`·dev-log 누적 줄은 쓰지 않음
 - 회차 폴더 `experiments/<YYYY-MM-DD>-<topic>/adviser/`(첫 지침 전에 만듦): `impl-guide.md` ·
   `q<n>.md`·`a<n>.md` · `adviser-log.md`(띄울 때마다 1 행 — 시각·label·모델·agentId 또는 workflow
-  run·비고, 문맥 압축 대비) · `measure.md`(회차 끝 메인 작성)
+  run·비고, 문맥 압축 대비)
 - label 고정 꼴 — Workflow 는 `label`, Agent 도구는 `description` 맨 앞(뒤에 공백 + 설명 가능)
 
 | label | 에이전트 | 모델 |
@@ -136,38 +153,13 @@ argument-hint: "[opus|adviser|fable]"
 | `fix:<단계>#<n>` | 리뷰 반영 새 구현자(이어 보내기 반영은 원 구현자 label 그대로) | opus |
 | `review:<관점>` | diff 리뷰(비교 참고 — adviser 전용 아님) | opus |
 
-- `measure.md` 꼴(실측·추정 구분):
-  1. 에이전트별 표 — label · 모델 · 요청 · 벽시계 · 입력 · 캐시 쓰기(5 분·1 시간) · 캐시 읽기 · 출력 ·
-     최대 문맥 · 금액(USD)
-  2. 품질 표 — 질의 수(`needs_main` 수) · 리뷰 판정·High·Medium 수 · 반영 횟수 · TDD 순서 이탈 · 목록
-     밖 시험 수 · 시험·측정 결과
-  3. 비교 기준 — 같은 저장소 직전 기본 프로필(fable 구현자) 회차 + 회차 성격 차이 1 줄(새 코드·사본
-     수정·파일 수·줄 수)
-- 수집: 에이전트 transcript 의 `message.usage` 를 고유 message id 로 합산(같은 id 가 여러 줄에 반복됨) ·
-  벽시계 = 첫·끝 기록 시각 차 · 모델 = `message.model`
-- 금액 = 입력 단가 × (입력 + 1.25 × 캐시 쓰기 5 분 + 2 × 캐시 쓰기 1 시간) + 캐시 읽기 단가 × 캐시
-  읽기 + 출력 단가 × 출력
-
-| 모델(ID) | 입력 $/1M | 캐시 읽기 $/1M | 출력 $/1M |
-|---|---|---|---|
-| fable(`claude-fable-5-2`) | 8.00 | 0.20 | 40.00 |
-| opus(`claude-opus-5-5`) | 4.00 | 0.20 | 20.00 |
-| sonnet(`claude-sonnet-5-5`) | 2.00 | 0.10 | 10.00 |
-
-- 1차 지표 = **fable 원 토큰 절대량**(사용자 목적 = fable 사용 한도 — 2026-12-08 사용자 결정): 캐시 포함
-  합과 캐시 제외(입력 + 캐시 쓰기 + 출력)를 함께 적음(사용 한도가 캐시 읽기를 어떻게 세는지는 확인 안 됨)
-  · 금액(전 모델)은 2차 · fable 몫 비율은 보고만
-- 단가 출처 = `claude-api` 스킬 모델 표(2026-11-03 캐시) — 바뀌면 이 표만 갱신. 캐시 읽기 0.1 가중
-  「입력 환산」은 모델 간 단가 차(입력 2 배·캐시 읽기 같음)를 반영하지 못해 모델 간 금액 비교에 쓰지 않음
-- 누적: 회차가 끝나면 dev-log 에 1 줄(회차 · `measure.md` 경로 · 구현 금액 합 · fable 몫 % · 질의 수 ·
-  리뷰 High 수), 세션 조율자가 있으면 그 경로를 알림
-- 전역 기본 전환: 추가 시범 1~2 회(누적 2~3 회) 뒤 금액·품질 비교로 사용자에게 다시 질의 — 스스로 기본을
-  바꾸지 않음
+- 효과 측정(시범 2026-12-08~10)의 `measure.md` 꼴·수집 방법·단가표·1 차 지표 = 이 스킬 1.0.46 판
+  (my-marketplace `efdfdc2`) 「기록·label (효과 측정)」 절 — 사용자가 다시 측정을 요청할 때만 따름
 
 ## 적용 절차
 
 1. 사용자에게 한 줄로 확인: 적용된 프로필. `opus` 는 메인 세션 모델이 opus 가 아니면 `/model opus`
-   전환 안내(스킬은 메인 세션 모델을 바꾸지 못함) · `adviser` 는 메인 세션 모델을 바꾸지 않음
+   전환 안내(스킬은 메인 세션 모델을 바꾸지 못함) · `adviser`·`fable` 은 메인 세션 모델을 바꾸지 않음
 2. 이후 Agent 호출·workflow 단계의 `model` 값을 위 표로 결정 — `adviser` 는 진행 순서·label·기록도
    따름
 3. 이 표를 서브에이전트 프롬프트에 넣지 않음 — 배정은 `model` 값으로만 전달. 단 `adviser` 구현자
