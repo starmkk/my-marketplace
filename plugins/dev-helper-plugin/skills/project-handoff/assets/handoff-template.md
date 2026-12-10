@@ -123,6 +123,7 @@ cd <repo>
   (§9 의 <N>번 <이미 끝난 스텝>은 완료됨. <N+1>번 <스텝> → <N+2>번 <primary 착수>부터 시작)
 
 작업 지침(~/.claude/CLAUDE.md 준수):
+0. <작성 세션이 기본(adviser)이 아닌 model-profile 일 때만> 시작 전에 `dev-helper-plugin:model-profile <opus|fable>` 스킬을 호출해 프로필을 맞출 것.
 1. 실행 위치는 <절대경로> (<branch>, HEAD <hash>). <워크트리 만들지 말 것 / 만들 것>.
 2. <primary 계획서 경로>를 <실행 방식: 메인 세션 직접 실행 / Task 단위 서브에이전트 위임 등>로 <Task 범위> 순서 실행.
    - <계획서 우선순위 규칙: 말미 절이 본문보다 우선 등>
