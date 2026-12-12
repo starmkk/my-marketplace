@@ -94,6 +94,11 @@ Measured first-request size (median, 2026-11-10~17): Agent-tool `general-purpose
     toolset (seen with `mnn-source-inspector`)
   - A stage that needs a skill gets the SKILL.md path in its prompt and Reads it — giving the Skill
     tool brings the whole ~14k skill list. `schema` still works (the harness adds StructuredOutput)
+    - Resolve that path to the installed version when writing the prompt
+      (`ls -d ~/.claude/plugins/cache/vibe-coding-tools/<plugin>/*/ | sort -V | tail -1`) — not a
+      version copied from an earlier prompt or handoff (2026-12-10: 1.0.47 paths after 1.0.48
+      shipped) and not a bare `*/` glob: the cache keeps old versions (2026-12-12: dev-helper-plugin
+      17, workflow-policy-plugin 12), so `*/` matches every one of them
 - **Fewer, fuller requests** (cost grows with requests × context): 91% of workflow requests carried
   one tool call and 56% of Bash calls were single-file reads — issue independent reads in one message
   or one Bash that prints several files/ranges. Split work that would pass ~40 requests into stages
@@ -206,6 +211,11 @@ Measured first-request size (median, 2026-11-10~17): Agent-tool `general-purpose
     requires both `project` and `session`, and the id is not in the server instructions (Serena
     failures in voiceguard were all "No active project"). If that fails, it says so once and uses
     grep/Read
+    - Serena `relative_path` is from the Serena project root (where the main session started), not
+      the subfolder the prompt `cd`s into, and a file whose language is not in the project's
+      `language_servers` is "ignored". A prompt that sets a subfolder root names that path prefix
+      and the served languages (2026-12-10 VDD `R = …/ResNet18_mnn`: 9 cwd-relative
+      FileNotFoundError, then 6 "path is ignored" for `.cc`/`.h` on a python-only server)
   - In a worktree session, temp scripts and outputs go under that worktree's `experiments/` — the
     original checkout's scratchpad path is outside the isolation boundary and is refused
 - **Pass results through files, not prompts**: a stage writes its details to
