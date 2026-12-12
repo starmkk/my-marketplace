@@ -27,7 +27,10 @@ read -r -a keys <<< "system:font_scale global:animator_duration_scale global:tra
 global:window_animation_scale global:stay_on_while_plugged_in system:screen_off_timeout \
 system:accelerometer_rotation system:user_rotation ${DEVICE_SETTINGS_EXTRA:-}"
 
-get() { "${ADB}" -s "${serial}" shell settings get "$1" "$2" | tr -d '\r'; }
+# adb shell 은 표준 입력을 단말로 넘기며 읽어 버림 — 기록 파일을 읽는 while 루프(첫 키만 처리되고
+# restored 1/1 로 끝나던 결함)·호출자의 입력을 먹지 않게 모든 adb shell 호출의 입력을 막음
+adb_shell() { "${ADB}" -s "${serial}" shell "$@" < /dev/null; }
+get() { adb_shell settings get "$1" "$2" | tr -d '\r'; }
 
 case "${cmd}" in
   save)
@@ -60,11 +63,11 @@ case "${cmd}" in
       fi
       if [[ "${current}" != "${value}" ]]; then
         if [[ "${value}" == "null" ]]; then
-          "${ADB}" -s "${serial}" shell settings delete "${ns}" "${key}" > /dev/null
+          adb_shell settings delete "${ns}" "${key}" > /dev/null
         else
           # adb shell 은 인자를 공백으로 이어 단말 셸이 다시 해석함 — ;·공백이 든 값
           # (enabled_input_methods 등)이 잘리거나 명령으로 실행되지 않게 값을 인용해 넘김
-          "${ADB}" -s "${serial}" shell settings put "${ns}" "${key}" "$(printf '%q' "${value}")"
+          adb_shell settings put "${ns}" "${key}" "$(printf '%q' "${value}")"
         fi
       fi
       if [[ "$(get "${ns}" "${key}")" == "${value}" ]]; then ok=$((ok + 1)); else
