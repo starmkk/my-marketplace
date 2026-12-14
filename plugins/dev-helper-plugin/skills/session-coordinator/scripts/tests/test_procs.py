@@ -70,6 +70,21 @@ class FindBlockingProcsTest(unittest.TestCase):
         for pid in (1, 10, 20, 30, 31, 32, 35, 36):
             self.assertNotIn(pid, blocking())
 
+    def test_p2b_bare_clangd_language_server_excluded(self) -> None:
+        # Claude Code LSP 가 PATH 의 clangd 를 경로 없이 띄운 꼴(2026-12-13 main-web 재개 점검 48 연속 실패).
+        # 명령줄 첫 토큰이 clangd 일 때만 서버로 보고, 셸이 돌리는 clangd 일회 점검은 일로 셈
+        procs = [
+            *PROCS,
+            Proc(37, 30, WT, "clangd --background-index"),
+            Proc(38, 30, WT, "/usr/bin/clangd --background-index"),
+            Proc(39, 30, WT, "bash -c clangd --check=src/a.cc"),
+        ]
+        found = find_blocking_procs(procs, (WT,), 30, CLAUDES, DEFAULT_ALLOW_PATTERNS)
+        pids = {p.pid for p in found}
+        self.assertNotIn(37, pids)
+        self.assertNotIn(38, pids)
+        self.assertIn(39, pids)
+
     def test_p3_other_claude_session_trees_excluded(self) -> None:
         for pid in (40, 50, 51, 52):
             self.assertNotIn(pid, blocking())

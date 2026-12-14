@@ -27,5 +27,11 @@ Goal: remove the extra round-trip where the user has to ask what each question m
   the recommendation and why
 - **Ask once**: batch all items into one call (max 4 questions); number and title the explanations
   to match the questions
+- **A question that timed out is still open**: when the REPL stops an unanswered `AskUserQuestion`
+  (`Stopped at the 2h limit while the AskUserQuestion call was waiting`), ask the same items again
+  with `AskUserQuestion` on the user's next message. A turn woken by another session or a timer
+  may name the pending decision in one line, but the decision itself is never asked as text
+  (seen 2026-12-13 in WeSpeaker: two 2h cut-offs, then a text-only A+/A/B/C question; at 18:37
+  the user had to ask for `AskUserQuestion` again)
 - Do not ask about conventional defaults or facts verifiable in the code — state the chosen value
   in the explanation and proceed

@@ -22,6 +22,8 @@ DEFAULT_ALLOW_PATTERNS: tuple[str, ...] = (
     r"-language-server\b",
     r"@modelcontextprotocol/",
     r"\bmcp-server-",
+    # Claude Code LSP 는 PATH 의 clangd 를 경로 없이 띄움(/language_servers/ 밖) — 첫 토큰만 봄
+    r"^(\S*/)?clangd(\s|$)",
 )
 
 # 터미널 기반 — 인자 없는 셸·로그인 셸·편집기 터미널 셸·tmux 클라이언트·편집기 서버.

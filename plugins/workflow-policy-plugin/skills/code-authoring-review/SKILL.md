@@ -23,6 +23,11 @@ description: >
   signature or responsibility, or when unsure whether equivalent code exists → consult the
   `strategic-code-reviewer` agent on the design. Skippable: typo/comment/doc edits, one-line changes
   leaving logic intact, or an explicit user instruction to skip
+  - The design-consult brief names the files and line ranges to read, tells the reviewer to print
+    several ranges in one Bash call, and states a request cap (~25–30) — seen 2026-12-12: a VDD
+    design consult without them took 44 requests · 2.77M input-equivalent, a WeSpeaker reviewer
+    briefed with them finished in 19 (claude-insights survey 2026-12-10: the first, design-consult
+    brief drove 69–75% of the requests of reviewers past 40)
 - **After implementing** → review the diff **before** lint/test, continuing the same reviewer agent
   via `SendMessage` to its `agentId` (not a new one — spawn the reviewer without `name`; see
   `subagent-delegation` "Agent lifecycle"). Apply **High** findings; report Medium/Low to the user
