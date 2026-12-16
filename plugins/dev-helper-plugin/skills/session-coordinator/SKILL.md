@@ -97,6 +97,12 @@ description: >
 붙음 — 낡은 pane id 로 엉뚱한 세션에 `/clear` 를 치지 않게. 1 은 메시지로 확인. `[정보] 같은 트리의 다른 claude
 세션 … 하는 일 N개` 에서 N 이 0 이 아니면 그 일이 대상 세션 몫(재개 뒤 남은 옛 프로세스 등)이 아닌지 확인한 뒤에만.
 
+차례가 끝나기를 기다릴 때는 `check` 를 되풀이해 부르지 말고 같은 명령에 `--wait <초>` 를 붙임 — 5초마다 다시 보며
+풀릴 수 있는 불통과(상태 busy·waiting, 대화 상자, 실행 중 프로세스)만 기다리고, 통과·재시도 불가(승인·신원·HEAD
+불통과, 사람이 친 입력란 글, 판독 실패)·시간 초과·대상 바뀜(기다리는 사이 /clear·재시작)에서 멈춤. 끝에
+`[대기] 확인 N회 · Ts — <사유>` 1줄이 붙고 판정·[정보] 줄은 마지막 회차 것임. Bash 로 부르면 timeout ≥ (초 + 30)
+× 1000 ms(없으면 120 초에 백그라운드로 넘어가 종료 코드를 못 받음), REPL `$` 는 기본 600 s 라 그대로 씀.
+
 **주입 보류**: 남은 일이 요청·답 대기뿐이고 % ≤ `defer_max_pct` 이면 주입하지 않음 — 새 세션이 handoff 를 다시 읽는
 비용만 생김. HEAD 가 바뀌면 그 [준비됨] 은 무효.
 
@@ -165,7 +171,7 @@ description: >
 | 하위 명령(`scripts/coordinator.py`) | 하는 일 | 종료 코드 |
 |---|---|---|
 | `snapshot --registry R` | 감시 회차 1회 판독 | 0 |
-| `check --registry R --session S --expect-head SHA` | 주입 조건 신원·2~4 검사 | 통과 0 · 불통과 1 |
+| `check --registry R --session S --expect-head SHA [--wait SEC]` | 신원·2~4 검사(`--wait`: SEC 초까지 재검사) | 통과 0 · 불통과 1 |
 | `extract HANDOFF --header H -o OUT` | handoff §10 첫 ```text 블록 + 머리 줄을 파일로(project-handoff verify 와 같은 제목·절 규칙) | 0 |
 
 대장·인자 오류는 exit 2. 원격 호스트의 pane 은 다루지 않음(pane id·프로세스·세션 파일이 다른 호스트 것이라 판정이

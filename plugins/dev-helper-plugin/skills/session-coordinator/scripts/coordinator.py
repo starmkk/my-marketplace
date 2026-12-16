@@ -2,8 +2,9 @@
 """session-coordinator 판독·검사 CLI — tmux 입력은 보내지 않음.
 
   snapshot --registry R                       감시 회차 1회 판독(보고용, 항상 exit 0)
-  check    --registry R --session S --expect-head SHA
-                                              주입 조건 ②③④ 검사(통과 0 · 불통과 1)
+  check    --registry R --session S --expect-head SHA [--wait SEC]
+                                              주입 조건 ②③④ 검사(통과 0 · 불통과 1) — --wait 면
+                                              풀릴 수 있는 불통과만 SEC 초까지 5초마다 재검사
   extract  HANDOFF --header H -o OUT          §10 프롬프트 + 머리 줄을 파일로
 대장·인자 오류는 exit 2.
 """
@@ -19,10 +20,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from session_coordinator import claude_files, screen  # noqa: E402
-from session_coordinator.gate import Observation, evaluate  # noqa: E402
-from session_coordinator.handoff import build_resume_input, extract_resume_prompt  # noqa: E402
-from session_coordinator.procs import (  # noqa: E402
+from session_coordinator import claude_files, screen
+from session_coordinator.gate import Observation, evaluate
+from session_coordinator.handoff import build_resume_input, extract_resume_prompt
+from session_coordinator.procs import (
     DEFAULT_ALLOW_PATTERNS,
     Proc,
     ancestor_chain,
@@ -31,9 +32,11 @@ from session_coordinator.procs import (  # noqa: E402
     list_procs,
     other_sessions,
 )
-from session_coordinator.registry import Registry, SessionEntry, load_registry  # noqa: E402
+from session_coordinator.registry import Registry, SessionEntry, load_registry
+from session_coordinator.wait import TARGET_CHANGED, Probe, wait_for_pass
 
 TIMEOUT_S = 10
+WAIT_INTERVAL_S = 5.0
 SESSIONS_DIR = Path.home() / ".claude" / "sessions"
 
 
@@ -127,8 +130,8 @@ def _roots(entry: SessionEntry) -> tuple[str, ...]:
     return tuple(dict.fromkeys((entry.worktree, entry.identity_cwd)))
 
 
-def cmd_check(reg: Registry, name: str, expected_head: str) -> int:
-    entry = reg.find(name)
+def _probe(reg: Registry, entry: SessionEntry, expected_head: str) -> Probe:
+    """한 회차 관측 — 프로세스·세션·화면·HEAD 를 매번 새로 읽고 [정보] 줄도 같은 스냅숏에서 만듦."""
     procs = list_procs()
     claude_pids = _claude_pids(procs)
     allow = (*DEFAULT_ALLOW_PATTERNS, *reg.allow_cmdline_patterns)
@@ -145,19 +148,36 @@ def cmd_check(reg: Registry, name: str, expected_head: str) -> int:
         head=_git_head(entry.worktree),
         blocking=blocking,
     )
-    results = evaluate(obs, entry, expected_head, reg.approved)
-    for r in results:
-        print(f"[{'OK' if r.ok else 'FAIL'}] {r.name}: {r.detail}")
+    notes: list[str] = []
     if info is not None:
         for other, working in other_sessions(
             procs, _roots(entry), info.pid, claude_pids, allow, exclude
         ):
             mark = "확인 필요 — 주입 전에 그 세션의 일인지 확인" if working else "일 0"
-            print(
+            notes.append(
                 f"[정보] 같은 트리의 다른 claude 세션 pid {other.pid}: 하는 일 {working}개 ({mark})"
             )
+    return Probe(
+        results=evaluate(obs, entry, expected_head, reg.approved),
+        notes=notes,
+        target=f"{info.pid}:{info.session_id}" if info else None,
+    )
+
+
+def cmd_check(reg: Registry, name: str, expected_head: str, wait_s: int) -> int:
+    entry = reg.find(name)
+    outcome = wait_for_pass(lambda: _probe(reg, entry, expected_head), wait_s, WAIT_INTERVAL_S)
+    for r in outcome.probe.results:
+        print(f"[{'OK' if r.ok else 'FAIL'}] {r.name}: {r.detail}")
+    for line in outcome.probe.notes:
+        print(line)
+    if wait_s > 0:
+        reason = outcome.reason
+        if reason == TARGET_CHANGED:
+            reason += f"({outcome.first_target} → {outcome.probe.target})"
+        print(f"[대기] 확인 {outcome.rounds}회 · {outcome.elapsed_s:.0f}s — {reason}")
     print("[주의] 조건 ①([준비됨] 통지)은 검사하지 않음 — 메시지로 확인")
-    return 0 if all(r.ok for r in results) else 1
+    return 0 if outcome.passed else 1
 
 
 def cmd_extract(handoff: Path, header: str, out: Path) -> int:
@@ -183,18 +203,27 @@ def main(argv: list[str] | None = None) -> int:
     check.add_argument("--registry", required=True)
     check.add_argument("--session", required=True)
     check.add_argument("--expect-head", required=True)
+    check.add_argument(
+        "--wait",
+        type=int,
+        default=0,
+        metavar="SEC",
+        help="풀릴 수 있는 불통과만 SEC 초까지 재검사(기본 0 = 1회)",
+    )
     ext = sub.add_parser("extract", help="§10 프롬프트를 주입 파일로")
     ext.add_argument("handoff", type=Path)
     ext.add_argument("--header", required=True)
     ext.add_argument("-o", "--out", type=Path, required=True)
     args = parser.parse_args(argv)
+    if args.command == "check" and args.wait < 0:
+        parser.error("--wait 는 0 이상의 정수 초")
     try:
         if args.command == "extract":
             return cmd_extract(args.handoff, args.header, args.out)
         reg = load_registry(args.registry)
         if args.command == "snapshot":
             return cmd_snapshot(reg)
-        return cmd_check(reg, args.session, args.expect_head)
+        return cmd_check(reg, args.session, args.expect_head, args.wait)
     except (OSError, ValueError) as err:
         print(f"오류: {err}", file=sys.stderr)
         return 2

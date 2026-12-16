@@ -1,11 +1,11 @@
-"""gate 모듈 시험(G1~G10) — 주입 조건 승인·신원·②③④ 판정. 판독 실패는 모두 불통과."""
+"""gate 모듈 시험(G1~G13) — 주입 조건 승인·신원·②③④ 판정(판독 실패는 모두 불통과)과 재시도 표시."""
 
 from __future__ import annotations
 
 import unittest
 
 from session_coordinator.claude_files import SessionInfo
-from session_coordinator.gate import CheckResult, Observation, evaluate
+from session_coordinator.gate import CheckResult, Observation, evaluate, is_retryable
 from session_coordinator.procs import Proc
 from session_coordinator.registry import SessionEntry
 
@@ -82,6 +82,38 @@ class EvaluateTest(unittest.TestCase):
 
     def test_g10_unread_processes_fail(self) -> None:
         self.assertEqual(failed(obs(blocking=None)), ["실행 중 0"])
+
+
+def retryable(o: Observation, head: str = HEAD, approved: str = APPROVED) -> bool:
+    return is_retryable(evaluate(o, ENTRY, head, approved))
+
+
+def status(value: str) -> SessionInfo:
+    return SessionInfo(pid=30, session_id="abc", cwd="/w/repo-ui", status=value)
+
+
+class RetryableTest(unittest.TestCase):
+    """기다리면 풀릴 수 있는 불통과(차례 진행·답 대기·일 실행 중)만 재시도 — 모르면 막는 쪽."""
+
+    def test_g11_busy_waiting_dialog_and_blocking_are_retryable(self) -> None:
+        self.assertTrue(retryable(obs(session=status("busy"))))
+        self.assertTrue(retryable(obs(session=status("waiting"))))
+        dialog = READY_SCREEN + "  Enter to select · Esc to cancel\n"
+        self.assertTrue(retryable(obs(screen_raw=dialog)))
+        work = [Proc(60, 1, "/w/repo-ui", "python measure.py")]
+        self.assertTrue(retryable(obs(blocking=work)))
+
+    def test_g12_typed_unknown_and_unread_are_not_retryable(self) -> None:
+        self.assertFalse(retryable(obs(screen_raw="\x1b[39m❯ 사용자가 친 글\n")))
+        self.assertFalse(retryable(obs(screen_raw="빈 화면\n")))
+        self.assertFalse(retryable(obs(blocking=None)))
+        self.assertFalse(retryable(obs(session=status(""))))
+        self.assertFalse(retryable(obs(session=None, blocking=None)))
+
+    def test_g13_hard_failure_mixed_in_or_all_pass_is_not_retryable(self) -> None:
+        self.assertFalse(retryable(obs(session=status("busy")), head="1c5f4acb"))
+        self.assertFalse(retryable(obs(session=status("busy")), approved=""))
+        self.assertFalse(retryable(obs()))
 
 
 if __name__ == "__main__":
