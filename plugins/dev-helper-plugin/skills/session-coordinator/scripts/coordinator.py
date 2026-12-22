@@ -106,8 +106,8 @@ def cmd_snapshot(reg: Registry) -> int:
         elif pct is not None and pct >= t.notify_pct:
             flag = " ▲통지"
         when = summary.last_time.strftime("%H:%M") if summary and summary.last_time else "-"
+        effort = claude_files.effort_note(summary)
         state = f"{info.status} {info.session_id[:8]}" if info else "CLAUDE 없음"
-        effort = "?" if summary is None else (summary.effort or "기본")
         compacted = ""
         if summary and summary.last_compact:
             stamp = summary.last_compact.strftime("%m-%d %H:%M:%S")

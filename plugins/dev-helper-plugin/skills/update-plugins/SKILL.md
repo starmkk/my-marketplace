@@ -28,7 +28,7 @@ description: >
 marketplace 갱신은 GitHub 에 올라간 커밋만 받는다 — 로컬 원본의 미push 커밋은 조용히 빠진다(2026-11-21
 workflow-policy 1.0.9 누락 사례).
 
-- 원본 작업 사본: `MARKETPLACE_SRC_DIR` → `~/work/research/my-marketplace` 중 먼저 있는 곳. 없으면 건너뜀
+- 원본 작업 사본: `MARKETPLACE_SRC_DIR` → `~/work/claude/my-marketplace` 중 먼저 있는 곳. 없으면 건너뜀
 - 원격은 `~/.claude/plugins/known_marketplaces.json` 의 `vibe-coding-tools.source.repo` 로
   `https://github.com/<repo>.git` — 작업 사본의 `origin` 이 SSH 별칭이면 샌드박스에서 해석되지 않으므로 HTTPS 사용
 - `git ls-remote <URL> refs/heads/main` 해시와 로컬 `HEAD` 비교

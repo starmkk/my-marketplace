@@ -18,6 +18,16 @@ HOOK="$(cd "$(dirname "$0")" && pwd)/serena_first.py"
 export PYTHONDONTWRITEBYTECODE=1   # pure_check 의 import 가 hooks/__pycache__ 를 만들지 않게
 fail=0
 
+# 훅은 Serena 활성 설정·세션 표식을 읽는다 — 실행하는 사람의 실제 설정에 결과가 좌우되면
+# 무안내 케이스가 거짓 통과하므로, 기본값을 "Serena 켜짐 + 빈 표식 폴더"로 격리한다.
+SANDBOX="$(mktemp -d)"
+trap 'rm -rf "$SANDBOX"' EXIT
+export CLAUDE_CONFIG_DIR="$SANDBOX/config" CLAUDE_PROJECT_DIR="$SANDBOX/project" TMPDIR="$SANDBOX/tmp"
+mkdir -p "$CLAUDE_CONFIG_DIR" "$CLAUDE_PROJECT_DIR/.claude" "$TMPDIR"
+SERENA_ON='{"enabledPlugins":{"serena@claude-plugins-official":true}}'
+SERENA_OFF='{"enabledPlugins":{"serena@claude-plugins-official":false}}'
+printf '%s' "$SERENA_ON" > "$CLAUDE_CONFIG_DIR/settings.json"
+
 # check <설명> <stdin JSON> <expect(yes|no)> : systemMessage 유무 + exit 0 단언
 check() {
   local desc="$1" input="$2" expect="$3"
@@ -118,7 +128,7 @@ assert h.get("hookEventName") == "PreToolUse", h
 ctx = h.get("additionalContext") or ""
 assert ctx, "additionalContext 없음"
 assert "find_referencing_symbols" in ctx, ctx
-assert "ToolSearch" in ctx, ctx
+assert "searchTools" in ctx, ctx
 '
 
 json_check "비매칭은 두 채널 모두 없음" "$MISS" '
@@ -189,11 +199,12 @@ for label, text in [("USER_MESSAGE", USER_MESSAGE), ("MODEL_CONTEXT", MODEL_CONT
 
 # 5-5. ⭐ 두 채널의 내용이 달라야 한다 — 가장 그럴듯한 퇴행이 "두 채널에 같은
 #      문자열을 넣어 해결"이고, 그러면 모델 채널에 사용자용 잡음이·사용자
-#      화면에 ToolSearch 페이로드가 들어가 두 상한이 동시에 무의미해진다.
+#      화면에 도구 검색 안내가 들어가 두 상한이 동시에 무의미해진다.
+#      고정 호출문(`ToolSearch({...})`)은 Code Mode 에서 동작하지 않으므로 넣지 않는다.
 pure_check "두 채널 내용이 서로 다름" '
 assert MODEL_CONTEXT != USER_MESSAGE
-assert "ToolSearch" not in USER_MESSAGE, "도구 페이로드가 사용자 화면에 노출됨"
-assert "ToolSearch" in MODEL_CONTEXT
+assert "ToolSearch" not in USER_MESSAGE, "도구 검색 안내가 사용자 화면에 노출됨"
+assert "ToolSearch({" not in MODEL_CONTEXT, "고정 호출문이 남음"
 '
 
 # 5-6. 출력 문자열 상한 10,000자 (공식 문서) — 여유가 크지만 편집 사고 방지용
@@ -201,5 +212,44 @@ pure_check "채널별 10,000자 이내" '
 assert len(USER_MESSAGE) <= 10000
 assert len(MODEL_CONTEXT) <= 10000
 '
+
+# ── 6. ⭐ 안내 조건 — Serena 켜짐 · 주 대화 · 세션당 1회 ─────────────────────
+hit() { printf '{"tool_name":"Bash","tool_input":{"command":"grep -r foo src/"}%s}' "$1"; }
+LOCAL="$CLAUDE_PROJECT_DIR/.claude/settings.local.json"
+
+check "서브에이전트 무안내"              "$(hit ',"session_id":"s1","agent_id":"a1"')" no
+check "서브에이전트 뒤 주 대화 첫 안내"  "$(hit ',"session_id":"s1"')"                 yes
+check "같은 세션 두 번째 무안내"         "$(hit ',"session_id":"s1"')"                 no
+check "다른 세션은 다시 안내"            "$(hit ',"session_id":"s2"')"                 yes
+check "경로가 섞인 session_id 는 안내"   "$(hit ',"session_id":"../x"')"               yes
+if [ -z "$(find "$SANDBOX" -name 'x*')" ]; then
+  echo "PASS  표식이 폴더 밖에 생기지 않음"
+else
+  echo "FAIL  표식이 폴더 밖에 생김"
+  fail=1
+fi
+
+printf '%s' "$SERENA_OFF" > "$LOCAL"
+check "프로젝트 local 이 끄면 무안내"    "$(hit ',"session_id":"s3"')" no
+rm "$LOCAL"
+check "무안내였던 세션은 1회를 쓰지 않음" "$(hit ',"session_id":"s3"')" yes
+
+printf '%s' "$SERENA_OFF" > "$CLAUDE_CONFIG_DIR/settings.json"
+check "사용자 설정에서 꺼지면 무안내"    "$(hit '')" no
+printf '%s' "$SERENA_ON" > "$LOCAL"
+check "사용자 꺼짐 + 프로젝트 켜짐 안내" "$(hit '')" yes
+rm "$LOCAL"
+printf '{깨짐' > "$CLAUDE_CONFIG_DIR/settings.json"
+check "설정 파일이 깨지면 무안내"        "$(hit '')" no
+printf '{"enabledPlugins":["serena@x"]}' > "$CLAUDE_CONFIG_DIR/settings.json"
+check "enabledPlugins 형식 오류 무안내"  "$(hit '')" no
+printf '%s' "$SERENA_ON" > "$CLAUDE_CONFIG_DIR/settings.json"
+
+BLOCKED="$SANDBOX/not_a_dir"
+: > "$BLOCKED"
+TMPDIR="$BLOCKED" check "표식을 만들 수 없으면 안내" "$(hit ',"session_id":"s4"')" yes
+mkdir "$SANDBOX/tmp2"
+: > "$SANDBOX/tmp2/claude-serena-first-$(id -u)"
+TMPDIR="$SANDBOX/tmp2" check "표식 폴더 자리에 파일이 있으면 안내" "$(hit ',"session_id":"s5"')" yes
 
 exit $fail

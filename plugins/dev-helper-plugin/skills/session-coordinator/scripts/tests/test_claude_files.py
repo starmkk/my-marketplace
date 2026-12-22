@@ -1,4 +1,4 @@
-"""claude_files 모듈 시험(F1~F12) — 세션 파일·jsonl 판독·유휴 압축 표시."""
+"""claude_files 모듈 시험(F1~F15) — 세션 파일·jsonl 판독·유휴 압축 표시."""
 
 from __future__ import annotations
 
@@ -119,6 +119,41 @@ class ContextTokensTest(unittest.TestCase):
         no_post = compact("2026-12-05T06:54:00Z", "auto", post_tokens=None)
         s = claude_files.summarize_jsonl([before, no_post])
         self.assertEqual((s.context_tokens, s.context_time), (None, local(2026, 12, 5, 6, 54)))
+
+
+class ActualModelTest(unittest.TestCase):
+    def test_f13_last_real_response_model_and_effort(self) -> None:
+        tokens, opus = (2, 0, 100, 5), "claude-opus-5-6"
+        lines = [
+            usage_rec("2026-12-22T06:00:00Z", tokens, effort="xhigh"),
+            usage_rec("2026-12-22T06:01:00Z", tokens, model=opus, effort="medium"),
+            usage_rec("2026-12-22T06:02:00Z", (0, 0, 0, 0), model="<synthetic>", effort="high"),
+            usage_rec("2026-12-22T06:03:00Z", tokens, effort="low", isSidechain=True),
+        ]
+        s = claude_files.summarize_jsonl(lines)
+        self.assertEqual((s.model, s.actual_effort), (opus, "medium"))
+
+    def test_f14_old_record_without_effort_is_none(self) -> None:
+        s = claude_files.summarize_jsonl([usage_rec("2026-12-22T06:00:00Z", (2, 0, 100, 5))])
+        self.assertEqual((s.model, s.actual_effort), ("claude-opus-5-5", None))
+
+    def test_f15_effort_note_keeps_single_token_contract(self) -> None:
+        base = claude_files.JsonlSummary(last_text="", last_time=None, effort=None)
+        real = replace(base, model="claude-opus-5-5", actual_effort="xhigh")
+        cases = (
+            (None, "?"),
+            (base, "기본"),
+            (replace(base, effort="high"), "high"),
+            (real, "claude-opus-5-5/xhigh"),
+            (replace(real, effort="ultracode on"), "claude-opus-5-5/xhigh·명령:ultracode on"),
+            (replace(real, actual_effort=None), "claude-opus-5-5/?"),
+        )
+        for summary, expected in cases:
+            with self.subTest(expected=expected):
+                note = claude_files.effort_note(summary)
+                self.assertEqual(note, expected)
+                # snapshot 줄을 읽는 외부 스크립트의 effort 칸 형식
+                self.assertRegex(note, r"^\S+(?: on| off)?$")
 
 
 class IdleCompactNoteTest(unittest.TestCase):

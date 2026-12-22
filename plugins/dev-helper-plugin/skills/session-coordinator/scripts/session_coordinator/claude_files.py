@@ -42,6 +42,8 @@ class JsonlSummary:
     compact_trigger: str | None = None  # auto · manual
     context_tokens: int | None = None  # 마지막 실제 응답 usage 네 키 합, 압축 뒤 = postTokens
     context_time: datetime | None = None  # context_tokens 가 정해진 시각(응답 또는 압축, 현지)
+    model: str | None = None  # 마지막 실제 응답의 모델 ID
+    actual_effort: str | None = None  # 그 응답의 effort(기록에 없으면 None)
 
 
 def _home(home: Path | None) -> Path:
@@ -105,19 +107,26 @@ def _context_tokens(usage: object) -> int | None:
     return total or None
 
 
+def _text_or_none(value: object) -> str | None:
+    return value if isinstance(value, str) and value else None
+
+
 def summarize_jsonl(lines: Iterable[str]) -> JsonlSummary:
     """마지막 assistant 텍스트·시각(현지), 마지막 실제 `/effort` 명령 인자, 마지막 압축 경계.
 
     effort 는 명령 항목(command-name 태그)으로만 판정 — 본문에 「/effort ultracode」 글자가
     있어도 세지 않음. 압축은 `system/compact_boundary` 항목으로만 판정 — 로컬 명령
     (/reload-plugins 등) 뒤 상태줄 % 가 0 으로 보이는 것과 구분. 문맥 토큰은 하위 에이전트
-    (isSidechain) 기록을 빼고, 압축 뒤에는 postTokens(없으면 모름)로 바꿈.
+    (isSidechain) 기록을 빼고, 압축 뒤에는 postTokens(없으면 모름)로 바꿈. 모델·실제 effort 는
+    문맥 토큰과 같은 응답에서 읽음(압축에는 영향받지 않음).
     """
     last_text, last_time, effort = "", None, None
     last_compact: datetime | None = None
     compact_trigger: str | None = None
     context_tokens: int | None = None
     context_time: datetime | None = None
+    model: str | None = None
+    actual_effort: str | None = None
     for line in lines:
         try:
             rec = json.loads(line)
@@ -149,8 +158,10 @@ def summarize_jsonl(lines: Iterable[str]) -> JsonlSummary:
                 last_time = _local_time(rec.get("timestamp"))
             usage = message.get("usage") if isinstance(message, dict) else None
             tokens = None if rec.get("isSidechain") else _context_tokens(usage)
-            if tokens is not None:
+            if isinstance(message, dict) and tokens is not None:
                 context_tokens, context_time = tokens, _local_time(rec.get("timestamp"))
+                model = _text_or_none(message.get("model"))
+                actual_effort = _text_or_none(rec.get("effort"))
     return JsonlSummary(
         last_text=last_text,
         last_time=last_time,
@@ -159,7 +170,25 @@ def summarize_jsonl(lines: Iterable[str]) -> JsonlSummary:
         compact_trigger=compact_trigger,
         context_tokens=context_tokens,
         context_time=context_time,
+        model=model,
+        actual_effort=actual_effort,
     )
+
+
+def effort_note(summary: JsonlSummary | None) -> str:
+    """snapshot 의 `effort=` 값 — `<모델>/<실제 effort>·명령:<마지막 /effort 인자>`.
+
+    실제 = 마지막 응답, 명령 = 마지막 입력이라 서로 다를 수 있음(다음 응답 전이거나 지난 값).
+    모델을 모르면 명령 인자만(없으면 `기본`), 기록이 없으면 `?`. 이 줄을 읽는 외부 스크립트가
+    공백 없는 한 토큰(끝의 ` on`·` off` 만 허용)을 기대하므로 공백이 있을 수 있는 명령 인자를
+    맨 뒤에 둠.
+    """
+    if summary is None:
+        return "?"
+    if summary.model is None:
+        return summary.effort or "기본"
+    note = f"{summary.model}/{summary.actual_effort or '?'}"
+    return f"{note}·명령:{summary.effort}" if summary.effort else note
 
 
 def idle_compact_note(summary: JsonlSummary, now: datetime, min_tokens: int) -> str:
