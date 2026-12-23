@@ -195,10 +195,12 @@ Measured first-request size (median, 2026-11-10~17): Agent-tool `general-purpose
   - Work whose mistake would pass silently (e.g. archive export rules in a build file) is
     core-logic regardless of file type
   - Pass `model` on every Agent call and workflow stage (omitted = inherits the main session model)
-  - Set `effort` explicitly — omitted = inherits the main session's level: `"low"` for mechanical
-    haiku/sonnet tasks · `"medium"` as the starting point for everything else, core-logic
-    implementation included · `"high"` or above only for a verdict whose mistake would pass silently, or after
-    `medium` fell short on the same kind of stage. Keep one level across same-kind stages of a
+  - `effort` omitted = `CLAUDE_CODE_SUBAGENT_EFFORT` (`medium` in `settings.json`, user decision
+    2026-12-23); where it is unset, the main session's level is inherited. Pass `"low"` for mechanical
+    haiku/sonnet tasks · leave `medium` for everything else, core-logic implementation included ·
+    `"high"` for every `fable` agent, and for `opus` on hard root-cause analysis, a verdict whose
+    mistake would pass silently, or after `medium` fell short on the same kind of stage · `"xhigh"`
+    only after `high` fell short or for a long autonomous run. Keep one level across same-kind stages of a
     workflow. The same level name means a different amount of thinking on each model version, so
     re-check these starting points when the `opus`/`sonnet` alias moves to a new version
 - **Keep agent prompts and turns short**
