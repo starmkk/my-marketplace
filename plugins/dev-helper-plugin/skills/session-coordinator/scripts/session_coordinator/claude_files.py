@@ -2,6 +2,7 @@
 
 경로: ~/.claude/sessions/<pid>.json (status·sessionId·cwd)
       ~/.claude/projects/<cwd 의 영숫자 아닌 글자를 - 로>/<sessionId>.jsonl
+전사 형식이 바뀌면 함께 볼 것: 플러그인의 hooks/compact_guard.py
 """
 
 from __future__ import annotations
@@ -194,7 +195,7 @@ def effort_note(summary: JsonlSummary | None) -> str:
 def idle_compact_note(summary: JsonlSummary, now: datetime, min_tokens: int) -> str:
     """snapshot 줄 꼬리 — 문맥(천 단위 내림)·유휴 분, 문맥 ≥ min_tokens 이면 ▲유휴압축.
 
-    유휴 분 = now − context_time. Claude Code 의 기준(캐시 활동 시각)과 수 초~수 분 어긋나는
+    유휴 분 = now - context_time. Claude Code 의 기준(캐시 활동 시각)과 수 초~수 분 어긋나는
     근사값이고, 상태가 busy(도구 실행 중)면 유휴가 아님. 시계 차이로 음수면 0.
     """
     tokens = summary.context_tokens
