@@ -12,7 +12,7 @@
 
 | 플러그인 | 버전 | 구성 | 한 줄 설명 |
 |---|---|---|---|
-| `dev-helper-plugin` | 1.0.54 | 스킬 10종 + 훅 2종 | git 커밋 자동화 + PyTorch 프로젝트 하네스 + 세션 인계 문서·재개 + 모델 프로필 전환 + 리포트 검토 인터뷰 + Notion 이슈 등록 + 단말 설정 기록·복원 + PT→MNN 포팅 측정 지표·리포트 + 압축 보완 훅 |
+| `dev-helper-plugin` | 1.0.55 | 스킬 10종 + 훅 2종 | git 커밋 자동화 + PyTorch 프로젝트 하네스 + 세션 인계 문서·재개 + 모델 프로필 전환 + 리포트 검토 인터뷰 + Notion 이슈 등록 + 단말 설정 기록·복원 + PT→MNN 포팅 측정 지표·리포트 + 압축 보완 훅 |
 | `on-device-ai-plugin` | 1.1.13 | 스킬 7종 + 에이전트 1종 | 온디바이스 AI 모델 개발 레퍼런스 |
 | `kws-speech-plugin` | 1.0.4 | 스킬 2종 | KWS 학습용 한국어 합성 데이터 파이프라인 |
 | `code-quality-plugin` | 1.0.20 | 스킬 4종 + 에이전트 1종 + 훅 5종 | 6원칙 코드 리뷰 + C++/lint 컨벤션 + diff 리뷰 형식 + Serena 우선 검색 + 시스템 python pytest 차단 + pkill/pgrep -f 자기 매칭 차단 + 루트·네트워크 마운트 상위 find 차단 + 빈 변수로 시작하는 쓰기 경로 차단 |
@@ -46,7 +46,7 @@
 | `notion-issue` | 요청한 이슈를 Notion 「Claude Code 리포트」 이슈 DB 에 배경·근거·완료 조건과 함께 등록하고, 작업 시 상태(백로그·진행중·보류·완료)·진행 기록 갱신(관련 리포트 🔵 진행중 연동) — "이슈 등록해줘: …" 또는 `/dev-helper-plugin:notion-issue` |
 | `port-metrics` | PT→MNN 포팅 5단계(PT·pymnn·C++ CLI·단말 CLI·단말 앱) 공통 측정 지표 — 임계 동결·체크리스트·판정·표준 리포트 생성(`skills/port-metrics/scripts/make_report.py`) |
 | `update-plugins` | 원본 미push 커밋 점검(확인 후 gh push) 뒤 vibe-coding-tools plugin 을 호스트에서 갱신하고 claude-insights `--sync-env` 로 voiceguard 컨테이너 user scope 에, `/workspace` project scope 는 직접 반영 — 결과 표(이전·이후·scope·조치) |
-| `session-coordinator` | 한 조율 세션이 여러 Claude Code 세션(tmux pane)을 감시·중계·자동 재개 — 컨텍스트 % 판독·70% handoff 통지·[준비됨] 조건 검사 뒤 `/clear`·2단계·§10 주입, 빌드·측정 보호 구간 보류·해제, 병합 대조, 작업 세션 쪽 [준비됨] 규약(`scripts/coordinator.py snapshot\|check\|extract`) |
+| `session-coordinator` | 한 조율 세션이 여러 Claude Code 세션(tmux pane)을 감시·중계·자동 재개 — 컨텍스트 % 판독·통지 문턱(기본 65%) handoff 통지·역할별 effort·자동 압축 창·[준비됨] 조건 검사 뒤 `/clear`·2단계·§10 주입, 빌드·측정 보호 구간 보류·해제, 병합 대조, 작업 세션 쪽 [준비됨] 규약(`scripts/coordinator.py snapshot\|check\|extract`) |
 
 ---
 
@@ -223,7 +223,7 @@ python3 $G report results.json --campaign kor -o report.md     # rc 0 = 전부 p
 
 ### session-coordinator
 
-같은 호스트에서 여러 Claude Code 세션(worktree 마다 tmux pane 1개)을 돌릴 때, 한 「조율 세션」이 나머지를 감시·중계·자동 재개하는 규약입니다. 세션은 자기 컨텍스트 % 를 못 보고 모델은 `/clear` 를 스스로 칠 수 없으므로, 조율 세션이 상태줄을 읽어 70% 에서 handoff 를 통지하고, 작업 세션이 경계에서 handoff 를 쓰고 `[준비됨]` 을 보내면 조건을 확인한 뒤 tmux 로 `/clear` → 2단계 명령 → handoff §10 프롬프트를 입력해 같은 창에서 이어 가게 합니다. 측정·빌드 같은 보호 구간의 보류·해제 짝, 빌드 차례, 병합 요청·대조, 다른 창 사용자 결정의 원문 확인도 다룹니다. 프로젝트 고유 값(세션·pane·2단계·보호 규칙)은 세션 대장 JSON 에 둡니다.
+같은 호스트에서 여러 Claude Code 세션(worktree 마다 tmux pane 1개)을 돌릴 때, 한 「조율 세션」이 나머지를 감시·중계·자동 재개하는 규약입니다. 세션은 자기 컨텍스트 % 를 못 보고 모델은 `/clear` 를 스스로 칠 수 없으므로, 조율 세션이 상태줄을 읽어 통지 문턱(기본 65%)에서 handoff 를 통지하고, 작업 세션이 경계에서 handoff 를 쓰고 `[준비됨]` 을 보내면 조건을 확인한 뒤 tmux 로 `/clear` → 2단계 명령 → handoff §10 프롬프트를 입력해 같은 창에서 이어 가게 합니다. 측정·빌드 같은 보호 구간의 보류·해제 짝, 빌드 차례, 병합 요청·대조, 다른 창 사용자 결정의 원문 확인도 다룹니다. 프로젝트 고유 값(세션·pane·2단계·보호 규칙)은 세션 대장 JSON 에 둡니다.
 
 ```bash
 S=skills/session-coordinator/scripts/coordinator.py
@@ -235,7 +235,7 @@ python3 $S extract docs/handoffs/<handoff>.md --header "[coord 자동 재개 —
 스크립트는 판독·검사만 하고 tmux 입력은 보내지 않습니다(판단과 입력은 SKILL.md 절차대로 조율 세션이 함). 판독하지 못한 값은 모두 불통과이고, pane 의 claude cwd 가 대장과 다르면(낡은 pane id) 거부합니다. 1.0.39 부터 snapshot 은 jsonl usage 로 실제 문맥 토큰·유휴 분을 함께 보여 주고, 문맥이 대장 `idle_compact_min_tokens`(기본 200k) 이상이면 `▲유휴압축` 을 붙입니다 — 상태줄 70% 전에도 약 54분 유휴 뒤 압축(idleCompaction)되기 때문입니다. 단 진행 중 일 없이 다음 지시만 기다리는 세션은 통지하지 않고 압축에 맡깁니다(1.0.40 — handoff 비용만 들고 잃을 진행 맥락이 없음). 1.0.53 부터 `effort=` 에 마지막 응답의 모델·실제 effort 를 함께 보여 주고, 상태줄은 5H·7D 사용률이 아니라 문맥 % 를 읽으며, 회색(SGR 90) 자동 추천을 빈 입력란으로 봅니다.
 
 **트리거 표현:**
-- "세션 감시", "여러 세션 관리", "조율 세션", "자동 재개", "[준비됨]", "70% 통지"
+- "세션 감시", "여러 세션 관리", "조율 세션", "자동 재개", "[준비됨]", "65% 통지"
 - "다음 경계에서 handoff"(작업 세션이 통지를 받았을 때), "빌드 차례", "gradle 보류·해제", "세션 대장"
 
 **관련 스킬:** `project-handoff` (handoff 작성·§10 프롬프트), `model-profile` (재개 2단계)

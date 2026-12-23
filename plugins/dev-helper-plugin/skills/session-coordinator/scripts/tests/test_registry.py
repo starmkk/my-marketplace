@@ -53,7 +53,7 @@ class RegistryTest(unittest.TestCase):
     def test_r4_threshold_defaults_and_order(self) -> None:
         reg = parse_registry(minimal())
         t = reg.thresholds
-        self.assertEqual((t.notify_pct, t.remind_pct, t.defer_max_pct), (70, 85, 50))
+        self.assertEqual((t.notify_pct, t.remind_pct, t.defer_max_pct), (65, 85, 33))
         self.assertIsNone(reg.sessions[0].step2)
         bad = minimal()
         bad["thresholds"] = {"notify_pct": 90, "remind_pct": 85}

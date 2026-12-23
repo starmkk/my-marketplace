@@ -2,9 +2,11 @@
   "coordinator": "myproj-coord",
   "approved": "",
   "thresholds": {
-    "notify_pct": 70,
+    "notify_pct": 65,
     "remind_pct": 85,
-    "defer_max_pct": 50,
+    "defer_max_pct": 33,
+    "coordinator_notify_pct": 40,
+    "coordinator_remind_pct": 60,
     "idle_compact_min_tokens": 200000
   },
   "sessions": [
@@ -19,7 +21,7 @@
       "name": "myproj-perf",
       "pane": "%1",
       "worktree": "/home/me/work/myproj-perf",
-      "step2": "/effort high",
+      "step2": null,
       "notes": "장기 측정 — 측정 프로세스가 돌면 [준비됨] 없음"
     },
     {

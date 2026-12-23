@@ -30,9 +30,9 @@ class SessionEntry:
 
 @dataclass(frozen=True)
 class Thresholds:
-    notify_pct: int = 70
+    notify_pct: int = 65
     remind_pct: int = 85
-    defer_max_pct: int = 50
+    defer_max_pct: int = 33
     idle_compact_min_tokens: int = 200000  # CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS 기본
 
 
