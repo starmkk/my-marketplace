@@ -81,6 +81,12 @@ G=experiments/port-metrics/<캠페인>/generator/scripts/make_report.py    # 동
      보정값(`calibration.source`)이 없으면 `미보정 추정` — 본 측정 전 소규모 열 실측(대표 패스 1~2개 + 예열 1회)으로 채우고 다시 추정
    - 둘 다 `frozen_at` 기록 전에도 실행됨 — 비용이 크면 `frozen_at` 전에 범위(stage·반복·manifest)를 줄여 `--force` 로 다시 만든 뒤 동결.
      통제를 줄여 시간을 맞추지 않음
+   - **호스트 예행(단말 측정 전, 단말 0)**: 계획의 모든 회차 종류(perf·sampler·accuracy)를 1개 이상 담은 합성 원자료를
+     실제 조립기 → `results.json` → `report` 까지 실행. 미리 사유를 적은 항목 밖의 invalid·누락 = 0 이어야 함
+     (smoke 갈래가 `results.json` 을 생략하면 예행으로 치지 않음)
+     - 비교하는 두 쪽의 실행 설정(프로파일·예열·번들 기본값)을 파싱해 대조하고 산출에 기록. `null` = 번들 기본값으로 풀어서 비교
+     - 합성 원자료의 키 꼴은 실물 산출이 있으면 거기서 가져옴. 실기 스레드·열·프로세스 종료는 못 보므로 첫 단말 패스 1개를
+       회수 즉시 조립해 확인
 3. **측정**: references/measurement-control.md 의 통제를 지킴
    - **패스 시작 전마다 `python3 "$G" preflight [--campaign kor] [--json-out <git 무시 파일>]` rc 0** — 동결·결속·사본·HEAD 대조·`git_dirty`
      (추적 파일만). rc ≠ 0 이면 시작 금지. 측정 중 진행 기록(로그·dev-log 초안·대장)은 **git 무시 파일에만**, 추적 문서는 캠페인 종료 뒤 커밋
