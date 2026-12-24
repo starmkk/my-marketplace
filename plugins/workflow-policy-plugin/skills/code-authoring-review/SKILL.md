@@ -22,7 +22,11 @@ description: >
 - **Before implementing** a new function/class/module/script, a change to an existing function's
   signature or responsibility, or when unsure whether equivalent code exists → consult the
   `strategic-code-reviewer` agent on the design. Skippable: typo/comment/doc edits, one-line changes
-  leaving logic intact, or an explicit user instruction to skip
+  leaving logic intact, a new function of about 10 lines or fewer with simple logic, or an explicit
+  user instruction to skip
+  - A change skipped for size also skips the after-implementing review; lint and tests still apply
+  - **Never skipped for size**: calculation or decision logic whose mistake would pass silently
+    (threshold comparison, unit conversion, array index bounds) — review it however short it is
   - The design-consult brief names the files and line ranges to read, tells the reviewer to print
     several ranges in one Bash call, and states a request cap (~25–30) — seen 2026-12-12: a VDD
     design consult without them took 44 requests · 2.77M input-equivalent, a WeSpeaker reviewer
