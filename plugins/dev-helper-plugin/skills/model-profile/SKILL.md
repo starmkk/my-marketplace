@@ -87,7 +87,8 @@ argument-hint: "[opus|adviser|fable]"
 
 ## adviser 진행
 
-1. **설계 협의**(strategic-code-reviewer) — 전역 규칙 그대로. 결과 문서가 지침의 입력
+1. **설계 협의**(strategic-code-reviewer) — 새 설계 결정이므로 `fable`(`effort: high`), 구현 뒤 diff
+   리뷰는 opus. 그 밖은 전역 규칙 그대로. 결과 문서가 지침의 입력
 2. **지침**: 새 fable 1(`wf-worker` — 파일을 씀)이 확정 계획·설계 협의 결과 위에 `impl-guide.md` 작성
    (코드 작성 0). 지침 단위 = 계획의 한 단계(그 안의 구현 단계 1~3 개 — 시범 L12 = 2 단계), 다음
    단위는 새 fable

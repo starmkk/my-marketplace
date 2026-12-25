@@ -128,8 +128,12 @@ Measured first-request size (median, 2026-11-10~17): Agent-tool `general-purpose
   fresh implementer for each stage, with the previous stage's detail file as its hand-off. A
   stage is one implementation unit in the reviewer rule's sense — one plan step sized under the
   ~40-request split — and ends at its commit, or, with no commit, at the report the main session
-  accepts; a review that covers several stages (e.g. a whole-diff review) is applied as its own
-  stage. `SendMessage` continuation of the same implementer is limited to one round that bundles
+  accepts. For work with several stages, get the user's approval once at the start to commit after
+  each stage gate passes (parallel stages: once, after their merged gate), then review with
+  `git diff <previous commit>`; a standing rule that every commit needs approval wins until the
+  user lifts it (seen 2026-12-25: 325 uncommitted files with no rollback point). A review that
+  covers several stages (e.g. a whole-diff review) is applied as its own stage. `SendMessage`
+  continuation of the same implementer is limited to one round that bundles
   every finding of the stage (diff review, adversarial verification, the main session's
   build/test results); a second round goes to the main session if small (1–2 file edits), else
   to a new implementer in the same stage (the reviewer stays). If the findings took over 5
@@ -188,6 +192,10 @@ Measured first-request size (median, 2026-11-10~17): Agent-tool `general-purpose
   implementer) · `fable`: plans and design decisions, implementation guides (`impl-guide.md`, a
   fresh one per guide unit), question answers (a fresh one per question), and escalation when
   opus produced an unreliable or conflicting result or a wrong verdict is very costly
+  - **Design consult before implementing** (`strategic-code-reviewer`) is a design decision, not a
+    review: `fable` under `adviser` and `fable`, `opus` under `model-profile opus`. The diff review
+    after implementing stays `opus` (seen 2026-12-24~26: 3 of 5 consults in `adviser` sessions ran
+    on `opus`)
   - `fable` does not review implementation diffs. The procedure (design consult → guide →
     implement → question → review → fix), file forms, question cap and labels are in the adviser
     sections of `dev-helper-plugin:model-profile` — consult it with `adviser` (keeps the
@@ -241,8 +249,10 @@ Measured first-request size (median, 2026-11-10~17): Agent-tool `general-purpose
 - **Long runs**: for GPU sweeps or long device measurements, the agent prepares a small smoke run and
   the command; the main session launches the real run in the background. Agents never poll
   - Waiting (main session and agents): launch with `run_in_background` and wait for its completion
-    notification — no `sleep N; …` chains or `until`/`pgrep` loops in Bash. A condition with no
-    notification goes to `Monitor`; an agent waiting on a run it did not launch uses the ≤4 min
+    notification (in the REPL, where `run_in_background` is unavailable, give `$` a short
+    `.timeout(3000)` — the command moves to the background) — no `sleep N; …` chains or
+    `until`/`pgrep` loops in Bash. A condition with no notification goes to `Monitor`; an agent
+    waiting on a run it did not launch uses the ≤4 min
     30 s blocking wait above. While waiting, report in one line what is running and its
     expected end time (seen 2026-11-20: 7 wait failures on aip1, `sleep 45` blocked on aip2, and a
     user asking at 17:30 what the session was waiting for)
