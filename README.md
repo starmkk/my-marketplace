@@ -20,7 +20,7 @@
 | `secure-coding-plugin` | 1.0.8 | 스킬 7종 + 에이전트 1종 + 훅 1종 | 한국 전자정부 SW 개발보안(시큐어코딩) 공식 가이드 레퍼런스 + OWASP MASVS·ASVS 국제표준 보완 |
 | `project-board` | 1.0.4 | mod(훅 모듈) 1종 | 오른쪽 패널에 로드맵 진행 단계·남은 작업과 예상 소요·개발용어·결정 사항(현재/지난/앞으로)·세션 시작 대비 변경 표시 |
 | `workflow-policy-plugin` | 1.0.27 | 스킬 5종 + 에이전트 2종 + 훅 1종 | 전역 CLAUDE.md 상세판 — 서브에이전트 위임·코드 작성 리뷰 절차·문서 정책·AskUserQuestion·macOS 파일 함정 + Agent `subagent_type` 누락 차단·`name`(팀원) 수명 안내 |
-| `ios-design-plugin` | 1.0.0 | 스킬 6종 | iOS·iPadOS UI 설계·검토(Apple HIG) + 제스처·모션 원칙 + 마감·최악 자료 점검 + Swift 작성법 (외부 MIT 스킬 선별 수록) |
+| `ios-design-plugin` | 1.0.1 | 스킬 6종 | iOS·iPadOS UI 설계·검토(Apple HIG) + 제스처·모션 원칙 + 마감·최악 자료 점검 + Swift 작성법 (외부 MIT 스킬 선별 수록) |
 
 ---
 
@@ -1079,16 +1079,12 @@ iOS·iPadOS 화면을 설계·구현·검토할 때 쓰는 스킬 6종을 제공
 
 ### HIG 원문 (~/.claude/repo)
 
-Apple 지침 원문은 MIT 라이선스에 포함되지 않아 이 저장소에 넣지 않습니다. 아래처럼 받아 두면 `apple-design` 이 원문을 읽고 인용합니다. 없으면 아는 내용으로 검토하고, 원문과 대조하지 않았음을 밝힙니다.
-
-```shell
-git clone https://github.com/dickwu/apple-design-skill.git ~/.claude/repo/apple-design-skill
-```
+Apple 지침 원문은 MIT 라이선스에 포함되지 않아 이 저장소에 넣지 않습니다. 대신 `apple-design` 이 처음 불릴 때 원본 저장소의 고정 커밋(`1a49b22`)을 `~/.claude/repo/apple-design-skill` 에 받아 읽습니다. 이미 있으면 받지 않고, 받지 못하면 그 사실을 알린 뒤 아는 내용으로 검토합니다.
 
 ### 출처와 갱신
 
-- 각 스킬 폴더의 `LICENSE`(MIT)와 `SOURCE.txt`(저장소·커밋·바꾼 곳)를 함께 둡니다. 바꾼 곳은 `apple-design` 의 원문 경로 안내 한 문단과 `emil-apple-design` 의 이름뿐입니다
-- 자동으로 갱신되지 않습니다. 갱신할 때는 원본에서 다시 복사하고 `SOURCE.txt` 의 커밋을 고칩니다
+- 각 스킬 폴더의 `LICENSE`(MIT)와 `SOURCE.txt`(저장소·커밋·바꾼 곳)를 함께 둡니다. 바꾼 곳은 `apple-design` 의 원문 받기 한 문단과 `emil-apple-design` 의 이름뿐입니다
+- 자동으로 갱신되지 않습니다. 갱신할 때는 원본에서 다시 복사하고 `SOURCE.txt` 의 커밋을 고칩니다. `apple-design` 은 본문의 고정 커밋도 함께 고칩니다
 - emilkowalski/skills 의 나머지 18종은 웹·React 용이라 넣지 않았습니다. 본문이 가리키는 `prototype`·`review-animations`·`animation-performance` 는 이 플러그인에 없습니다
 
 ---
