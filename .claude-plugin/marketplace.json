@@ -45,6 +45,11 @@
       "name": "workflow-policy-plugin",
       "source": "./plugins/workflow-policy-plugin",
       "description": "작업 절차 정책 상세 — 서브에이전트 위임·토큰 비용, 코드 작성 전후 리뷰어 협의, 문서 저장·분할·dev-log, AskUserQuestion 사용, macOS 파일 함정(AppleDouble·NFD/NFC) 스킬 5종 제공 (전역 CLAUDE.md 의 상세판)"
+    },
+    {
+      "name": "ios-design-plugin",
+      "source": "./plugins/ios-design-plugin",
+      "description": "iOS·iPadOS UI 설계·개발 스킬 — Apple HIG 기준 설계·검토(apple-design), 제스처·유동 모션 원칙(emil-apple-design·gestures), 마감 점검(emil-design-eng)·최악 자료 시험(break-ui), 최신 Swift 작성법(write-swift) 스킬 6종 제공 (외부 MIT 스킬 선별 수록)"
     }
   ]
 }

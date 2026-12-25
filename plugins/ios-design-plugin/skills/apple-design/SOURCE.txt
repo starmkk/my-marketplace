@@ -1,0 +1,4 @@
+source: https://github.com/dickwu/apple-design-skill
+commit: 1a49b2289d23e34be196334786c8d176827586a5
+path: plugin/skills/apple-design (Apple 지침 원문을 뺀 플러그인판)
+change: SKILL.md 의 "references/hig/ are missing" 문단에 로컬 원문 경로를 더함

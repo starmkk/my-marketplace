@@ -20,6 +20,7 @@
 | `secure-coding-plugin` | 1.0.8 | 스킬 7종 + 에이전트 1종 + 훅 1종 | 한국 전자정부 SW 개발보안(시큐어코딩) 공식 가이드 레퍼런스 + OWASP MASVS·ASVS 국제표준 보완 |
 | `project-board` | 1.0.4 | mod(훅 모듈) 1종 | 오른쪽 패널에 로드맵 진행 단계·남은 작업과 예상 소요·개발용어·결정 사항(현재/지난/앞으로)·세션 시작 대비 변경 표시 |
 | `workflow-policy-plugin` | 1.0.27 | 스킬 5종 + 에이전트 2종 + 훅 1종 | 전역 CLAUDE.md 상세판 — 서브에이전트 위임·코드 작성 리뷰 절차·문서 정책·AskUserQuestion·macOS 파일 함정 + Agent `subagent_type` 누락 차단·`name`(팀원) 수명 안내 |
+| `ios-design-plugin` | 1.0.0 | 스킬 6종 | iOS·iPadOS UI 설계·검토(Apple HIG) + 제스처·모션 원칙 + 마감·최악 자료 점검 + Swift 작성법 (외부 MIT 스킬 선별 수록) |
 
 ---
 
@@ -1052,6 +1053,43 @@ OWASP **ASVS 5.0.0**(17챕터 345요구사항 — L1 70 · L2 183 · L3 92) 기�
 - `agent_type_guard.py`(`PreToolUse`, matcher `Agent|Task`): `subagent_type` 이 없거나 null·공백이면 거부하고 선택지를 안내합니다. 생략 시 기본값이 `general-purpose`(첫 요청 약 47k)라서입니다. agent teams 가 켜져 있고(`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` = 1·true·yes·on) `name` 이 있으면 거부 대신 `additionalContext` 로 팀원 수명을 안내합니다(보고 뒤에도 대기·재사용은 `SendMessage(name)`·tmux 모드는 `TaskStop` 뒤 재개 불가·이어 쓰기만이면 `name` 없이 agentId 로 재개 — 권한 흐름은 바뀌지 않음)
 - 명시한 값은 무엇이든 통과합니다(`general-purpose`·`fork` 포함). 입력 해석 실패·예외는 통과(fail-open)
 - 선택 기준: 편집·실행 `wf-worker`, 읽기·검토·검증·위치 찾기 `wf-reader`(Explore 대비 약 2.0~2.7배 가벼움), URL `web-fetch`, 규칙이 핵심이면 전문 에이전트, `general-purpose` 는 MCP·WebSearch·Skill 도구가 필요할 때만
+
+---
+
+## ios-design-plugin
+
+iOS·iPadOS 화면을 설계·구현·검토할 때 쓰는 스킬 6종을 제공합니다. 외부 MIT 스킬 저장소 두 곳에서 앱 개발에 쓸 것만 골라 넣었습니다.
+
+### 설치
+
+```shell
+/plugin install ios-design-plugin@vibe-coding-tools
+```
+
+### 스킬 한눈에 보기
+
+| 스킬 | 한 줄 설명 | 출처 |
+|---|---|---|
+| `apple-design` | Apple HIG 기준 설계·검토. 화면별로 볼 지침 쪽과 심각도·보고 형식을 정함 | dickwu/apple-design-skill |
+| `emil-apple-design` | 스프링·중간에 끊기는 전환·재질·글자 원칙. 예시는 웹(CSS·JS)이라 원칙만 옮겨 씀 | emilkowalski/skills |
+| `gestures` | 손가락을 따라가는 끌기·밀기·시트. 예시는 웹 | emilkowalski/skills |
+| `emil-design-eng` | 세부 마감 점검. 예시는 웹 | emilkowalski/skills |
+| `break-ui` | 긴 이름·빈 목록·큰 숫자로 화면 깨 보기 | emilkowalski/skills |
+| `write-swift` | Swift 6 동시성·API 설계·성능·Swift Testing | emilkowalski/skills |
+
+### HIG 원문 (~/.claude/repo)
+
+Apple 지침 원문은 MIT 라이선스에 포함되지 않아 이 저장소에 넣지 않습니다. 아래처럼 받아 두면 `apple-design` 이 원문을 읽고 인용합니다. 없으면 아는 내용으로 검토하고, 원문과 대조하지 않았음을 밝힙니다.
+
+```shell
+git clone https://github.com/dickwu/apple-design-skill.git ~/.claude/repo/apple-design-skill
+```
+
+### 출처와 갱신
+
+- 각 스킬 폴더의 `LICENSE`(MIT)와 `SOURCE.txt`(저장소·커밋·바꾼 곳)를 함께 둡니다. 바꾼 곳은 `apple-design` 의 원문 경로 안내 한 문단과 `emil-apple-design` 의 이름뿐입니다
+- 자동으로 갱신되지 않습니다. 갱신할 때는 원본에서 다시 복사하고 `SOURCE.txt` 의 커밋을 고칩니다
+- emilkowalski/skills 의 나머지 18종은 웹·React 용이라 넣지 않았습니다. 본문이 가리키는 `prototype`·`review-animations`·`animation-performance` 는 이 플러그인에 없습니다
 
 ---
 
