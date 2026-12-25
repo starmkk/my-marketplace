@@ -1,6 +1,0 @@
-source: https://github.com/emilkowalski/skills
-commit: 82d613b20ae1ef6e8c1951232d8f8edabf784f95
-path: skills/break-ui
-status: 수정본(MIT). 2026-12-25 수정
-change: SKILL.md — 화면 토글 단계를 빼고 SwiftUI Preview·시험 훅·UI 시험의 가짜 자료로 넣게 바꿈. 고치는 법을 CSS 에서 SwiftUI 로 바꿈
-change: CATALOG.md — 웹 전용 항목(CSS·Intl·브라우저 확대·px 폭)을 iOS 에 맞게 바꿈

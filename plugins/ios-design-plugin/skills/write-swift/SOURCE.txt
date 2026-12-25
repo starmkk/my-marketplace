@@ -1,7 +1,0 @@
-source: https://github.com/emilkowalski/skills
-commit: 82d613b20ae1ef6e8c1951232d8f8edabf784f95
-path: skills/write-swift
-status: 수정본(MIT). 2026-12-25 수정
-change: 격리 조언을 "프로젝트 설정을 먼저 확인하고 맞춘다"로 바꾸고 설정별 차이 표 추가
-change: API 마다 필요한 iOS 버전 표시, Swift 6.4 미출시 문구와 SDK 에 없는 mapKeyedValues 삭제
-change: Sendable 추론(@frozen)·Task 상속·뷰 모델의 @MainActor·잠금 래퍼 설명 수정, 설명문에 C·C++ 제외 명시
