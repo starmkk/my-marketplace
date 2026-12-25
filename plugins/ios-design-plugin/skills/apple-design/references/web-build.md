@@ -30,7 +30,7 @@ Use this file when the user asks you to create a screen, page, or app UI for the
 
 Run these before you call the work done.
 
-- Every text pair must reach 4.5:1 in both color schemes. If a pair fails, change the color, not the size. This skill uses 4.5:1 for all text, which is stricter than Apple's floor for large and bold text (3:1, `accessibility › Vision`).
+- Every text pair must reach 4.5:1 in both color schemes. If a pair fails, change the color, not the size. This skill uses 4.5:1 for all text, which matches `dark-mode › Dark Mode colors` and is stricter than the 3:1 that `accessibility › Vision` allows for large and bold text.
 - Without the contrast script (the plugin has none), compute each ratio yourself, with a few lines of your own code if you can run any. Check every text color against each background it sits on:
   1. Blend a semi-transparent color onto the color beneath it, per channel: `a × fg + (1 − a) × bg`. For stacked layers, start from the opaque background and repeat for each layer above it. `--label-2`, `--placeholder`, and `--fill-2`, for example, are semi-transparent.
   2. Linearize each blended channel v, from 0 to 255: `c = v / 255`, then `c ≤ 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ^ 2.4`.
@@ -52,7 +52,7 @@ Run these before you call the work done.
 - Do not use Liquid Glass in the content layer, not even for a card "that should look special".
 - Do not put color as the only signal for status. Pair it with text or an icon.
 - Give every icon-only control an accessible name.
-- Do not offer an app-specific light/dark switch to end users. Follow the system setting (`dark-mode › Best practices`).
+- Avoid offering an app-specific light/dark switch to end users. Follow the system setting (`dark-mode › Best practices`).
 
 ## What does not look like Apple
 

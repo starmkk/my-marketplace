@@ -45,8 +45,9 @@ Rules:
 | --- | --- | --- |
 | Text up to 17 pt: 4.5:1 | `accessibility › Vision` | Apple text |
 | Text 18 pt or larger, and bold text: 3:1 | `accessibility › Vision` | Apple text |
-| All text: 4.5:1 (this skill's rule) | This file | Skill suggestion, stricter than Apple's floor for large and bold text |
-| Small custom text: aim for 7:1 | `dark-mode › Dark Mode colors` | Apple text |
+| All text: 4.5:1 (this skill's rule) | This file | Skill suggestion, in line with the Dark Mode row below |
+| Any text in any appearance: no lower than 4.5:1 | `dark-mode › Dark Mode colors` | Apple text, stricter than the 3:1 row above |
+| Custom foreground and background colors: aim for 7:1, especially in small text | `dark-mode › Dark Mode colors` | Apple text |
 | iOS and iPadOS: 44×44 pt default, 28×28 pt minimum | `accessibility › Mobility` | Apple text |
 | iOS hit region: 44×44 pt | `buttons › Best practices` | Apple text |
 | macOS: 28×28 pt default, 20×20 pt minimum | `accessibility › Mobility` | Apple text |

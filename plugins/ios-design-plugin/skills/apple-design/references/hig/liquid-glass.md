@@ -62,13 +62,13 @@ Each bold sentence condenses one of Apple's guidelines. Follow the link for Appl
 
 Derived from the rules above. Cite the linked page when you flag an issue.
 
-1. **Layer discipline.** Glass appears only on floating controls and navigation. Glass on app backgrounds, cards, list rows, or content containers is a defect.
+1. **Layer discipline.** Glass appears only on floating controls and navigation. Glass on app backgrounds, cards, list rows, or content containers is a defect. Standard materials there are fine, and so is the glass a slider or toggle takes on while a person operates it.
 2. **Restraint.** Count the custom glass surfaces. More than the few most important functional elements is a defect. Glass stacked on glass blurs the hierarchy the material exists to create.
 3. **Variant fit.** Text-heavy surfaces and busy backgrounds need the regular variant. Clear glass appears only over media, with a dark dimming layer of about 35% considered when that media is bright.
 4. **Color budget.** One, at most two, tinted primary actions per view (Buttons), never a row of them. Labels stay monochrome over colorful content. Brand color stays off controls other than primary actions and status indicators (Branding). Check legibility at the resting scroll position.
 5. **Accessibility states.** Reduce Transparency gets an opaque fallback, Increase Contrast gets stronger fills and borders, Reduce Motion drops morphing and refraction animation.
 6. **Scroll edge effect.** Content fades and blurs where it meets a bar instead of colliding with it, and no solid or semi-opaque background color is painted beneath the bar in place of the material (Layout).
-7. **Targets.** Glass never shrinks hit regions below the platform minimum: 44 by 44 pt default and 28 by 28 pt minimum on mobile, 28 by 28 pt default and 20 by 20 pt minimum on desktop (Accessibility).
+7. **Targets.** Glass never shrinks hit regions below the platform minimum: 44 by 44 pt default and 28 by 28 pt minimum on mobile, 28 by 28 pt default and 20 by 20 pt minimum on desktop (Accessibility). Buttons need a hit region of at least 44 by 44 pt as a general rule (Buttons).
 
 ## Cross-platform translation
 

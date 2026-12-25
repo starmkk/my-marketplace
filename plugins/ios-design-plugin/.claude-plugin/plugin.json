@@ -1,6 +1,6 @@
 {
   "name": "ios-design-plugin",
-  "description": "iOS·iPadOS UI 설계·개발 스킬 — Apple HIG 기준 설계·검토(apple-design), 제스처·유동 모션 원칙(emil-apple-design·gestures), 마감 점검(emil-design-eng)·최악 자료 시험(break-ui), 최신 Swift 작성법(write-swift) 스킬 6종 제공 (외부 MIT 스킬 선별 수록)",
-  "version": "1.0.1",
+  "description": "iOS·iPadOS UI 설계·개발 스킬 — Apple HIG 기준 화면 설계·구현·검토(apple-design), 제스처·유동 모션(emil-apple-design), 최악 자료 시험(break-ui), 최신 Swift 작성법(write-swift) 스킬 4종 제공 (외부 MIT 스킬을 골라 iOS 에 맞게 수정)",
+  "version": "1.0.2",
   "license": "MIT"
 }

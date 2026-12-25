@@ -14,26 +14,26 @@ Use `example.com`, `example.org`, or `.test` domains for emails and URLs, so the
 | `Christopher Alexander Montgomery III` | Long with a suffix; naive first + last initials give `CI` |
 | `Konstantin Oberhauser-Wettstein` | Long and compound; overflows single-line rows |
 | `Jo` | Two letters; leaves the name column mostly empty |
-| `J` | One letter; single-character initials, very short click target if the name is the link |
+| `J` | One letter; single-character initials, very small tap target if the name itself is tappable |
 | `Ólafur Darri Ólafsson` | Leading accented capital; uppercase/sort logic, initials `ÓÓ` |
-| `Đặng Thị Ngọc Hân` | Stacked Vietnamese diacritics; clipped by tight `line-height` + `overflow: hidden` |
+| `Đặng Thị Ngọc Hân` | Stacked Vietnamese diacritics; clipped by a fixed height or a tight custom line height |
 | `王秀英` | CJK, no spaces; "first + last word" initials logic finds one word, and CJK breaks anywhere |
-| `نور الهدى عبد الرحمن` | RTL; punctuation and icons land on the wrong side without `dir="auto"` |
+| `نور الهدى عبد الرحمن` | Right-to-left name in a left-to-right row; punctuation and neighboring values land on the wrong side |
 | `Seán O'Brien-Ó Súilleabháin` | Apostrophe and accents; escaping, initials, search |
 | `María José de la Cruz y Fernández` | Lowercase particles; initials `Md` or `MF`, sorting by "last name" |
 | `dana` | All lowercase; initials should still be uppercase |
-| `🦊 Fox` | Emoji first; `.charAt(0)` returns half a surrogate pair (`�`) |
-| `"\u{1F469}\u{1F3FD}\u200D\u{1F4BB} Priya"` (woman technologist, medium skin tone) | ZWJ emoji sequence; `.length` is 7+, slicing breaks it into pieces |
+| `🦊 Fox` | Emoji first; initials code that expects a letter shows the emoji or nothing |
+| `"\u{1F469}\u{1F3FD}\u200D\u{1F4BB} Priya"` (woman technologist, medium skin tone) | ZWJ emoji sequence; one `Character` in Swift but 7 UTF-16 units, so `NSRange`, `utf16`, or server-side limits cut it into pieces |
 | `  Sam   Lee ` | Leading, trailing, and repeated spaces; initials from empty words, odd gaps |
 | *(missing)* | No name at all, only an email; the UI must fall back to something |
 
 ## Emails, URLs, identifiers
 
-Unbreakable strings: they have no spaces, so the browser has nowhere to wrap them.
+Unbreakable strings: they have no spaces, so text wraps at arbitrary characters or truncates.
 
 | Value | Breaks |
 | --- | --- |
-| `bartholomew.fitzgerald@northwind-industries-holdings.example.com` | The classic. Pushes every sibling off the row without `overflow-wrap: anywhere` |
+| `bartholomew.fitzgerald@northwind-industries-holdings.example.com` | The classic. Squeezes every sibling in the row; tail truncation hides the domain |
 | `a@b.test` | Shortest realistic; layout that assumed a long email looks empty |
 | `first.last+billing-notifications@example.com` | Plus-addressing; validation that rejects `+`, display that truncates the meaningful part |
 | `ops@sub.department.region.example.test` | Many subdomains; "domain" extraction logic |
@@ -56,7 +56,7 @@ Unbreakable strings: they have no spaces, so the browser has nowhere to wrap the
 | `Untitled` / empty string / `   ` | Title missing; collapsed heading, zero-height row |
 | `<script>alert(1)</script>` / `&amp;` / `**bold**` | Escaping; must render as literal text |
 | `Line one` + newline + `Line two` | Newline in a single-line field; doubles row height or is silently dropped |
-| A 2,000-character pasted description | Clamps, "show more", and textarea growth |
+| A 2,000-character pasted description | Line limits, "show more", and text editor growth |
 
 ## Numbers and money
 
@@ -70,9 +70,9 @@ Unbreakable strings: they have no spaces, so the browser has nowhere to wrap the
 | `-42.5` | Negative sign, red color logic, parentheses in accounting formats |
 | `0.1 + 0.2` | `0.30000000000000004` rendered raw |
 | `142%` / `-3%` | Progress bars and meters past their bounds |
-| `null` / `undefined` / `NaN` | Rendered literally |
+| `nil` / `Double.nan` / `Double.infinity` | Rendered literally as `nil`, `Optional(3)`, `nan`, `inf`; converting NaN to `Int` crashes |
 | `1.284` in `de-DE` vs `1,284` in `en-US` | Locale formatting; hardcoded separators are wrong for half the world |
-| A value that changes live (`99` → `100`) | Width jump and jitter without `tabular-nums` |
+| A value that changes live (`99` → `100`) | Width jump and jitter without `.monospacedDigit()` |
 
 ## Collections
 
@@ -96,25 +96,25 @@ Unbreakable strings: they have no spaces, so the browser has nowhere to wrap the
 | `2025-12-31T23:30:00-08:00` | Shows as a different day in UTC and the user's timezone |
 | Very long duration (`1,284 hours`) | Duration formatting that never rolls up to days |
 
-Use `Intl.RelativeTimeFormat` and `Intl.DateTimeFormat`, not hand-built strings.
+Use `Date.formatted(...)`, `Date.RelativeFormatStyle`, and `Duration.formatted(...)`, not hand-built strings.
 
 ## Images and media
 
 | Value | Breaks |
 | --- | --- |
-| Avatar URL that 404s | Broken-image icon instead of the initials fallback |
+| Avatar URL that fails to load | Empty or endless placeholder instead of the initials fallback |
 | No avatar at all | The fallback itself: initials, color, size parity with real avatars |
-| 4000×200 panorama as avatar or cover | Distortion without `object-fit: cover` |
+| 4000×200 panorama as avatar or cover | Distortion without `.scaledToFill()` and a clip shape |
 | 200×4000 tall image | Same, other axis; can also blow out a card's height |
 | Transparent PNG logo, dark logo on dark mode | Invisible on the background |
-| Slow-loading image | Layout shift without fixed dimensions or `aspect-ratio` |
+| Slow-loading image | Layout shift without a fixed frame or `.aspectRatio` |
 
 ## States
 
 | Value | Breaks |
 | --- | --- |
 | Loading | Skeletons that don't match final layout, spinners that shift content |
-| Error from the API | No error state, or a raw error message (`TypeError: Cannot read properties of undefined`) |
+| Error from the API | No error state, or a raw error message (`The operation couldn’t be completed. (NSURLErrorDomain error -1009.)`) |
 | Partial data | Some optional fields filled, others not, in the same list; misaligned rows |
 | Every status at once | All enum values in one list (`active`, `invited`, `expired`, `suspended`); badge widths vary |
 | No permission | Disabled actions; does the row still lay out the same? |
@@ -126,10 +126,12 @@ Not data, but checked the same way: flip to the worst case, then change these.
 
 | Condition | Breaks |
 | --- | --- |
-| Container at 320px | Every overflow above, at once |
-| Narrow sidebar placement | Components designed full-width, reused in a 280px column |
-| 2560px wide | Lines too long to read, content stranded on one side |
-| Browser zoom 200% / large text setting | Fixed heights that clip growing text |
+| Narrowest supported iPhone | Every overflow above, at once |
+| Narrow iPad window or sidebar column | Views designed full-width, reused in a narrow column |
+| Widest iPad window, landscape | Lines too long to read, content stranded on one side |
+| Largest accessibility text size | Fixed heights that clip growing text, rows that need to stack |
+| Bold Text, Increase Contrast | Labels that no longer fit, borders that vanish |
+| Keyboard on screen | Fields and buttons hidden behind it |
 | Dark mode | Hardcoded colors, invisible borders and logos |
-| `dir="rtl"` | Icons, chevrons, padding, and the order of trailing actions |
-| Touch device | Hover-only actions (the ••• that appears on hover) are unreachable |
+| Right-to-left layout | Icons, chevrons, padding, and the order of trailing actions |
+| Touch only, no pointer | Actions that appear only on hover are unreachable |

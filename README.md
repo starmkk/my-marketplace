@@ -20,7 +20,7 @@
 | `secure-coding-plugin` | 1.0.8 | 스킬 7종 + 에이전트 1종 + 훅 1종 | 한국 전자정부 SW 개발보안(시큐어코딩) 공식 가이드 레퍼런스 + OWASP MASVS·ASVS 국제표준 보완 |
 | `project-board` | 1.0.4 | mod(훅 모듈) 1종 | 오른쪽 패널에 로드맵 진행 단계·남은 작업과 예상 소요·개발용어·결정 사항(현재/지난/앞으로)·세션 시작 대비 변경 표시 |
 | `workflow-policy-plugin` | 1.0.27 | 스킬 5종 + 에이전트 2종 + 훅 1종 | 전역 CLAUDE.md 상세판 — 서브에이전트 위임·코드 작성 리뷰 절차·문서 정책·AskUserQuestion·macOS 파일 함정 + Agent `subagent_type` 누락 차단·`name`(팀원) 수명 안내 |
-| `ios-design-plugin` | 1.0.1 | 스킬 6종 | iOS·iPadOS UI 설계·검토(Apple HIG) + 제스처·모션 원칙 + 마감·최악 자료 점검 + Swift 작성법 (외부 MIT 스킬 선별 수록) |
+| `ios-design-plugin` | 1.0.2 | 스킬 4종 | iOS·iPadOS 화면 설계·구현·검토(Apple HIG) + 제스처·모션 + 최악 자료 점검 + Swift 작성법 (외부 MIT 스킬을 골라 수정) |
 
 ---
 
@@ -1058,7 +1058,7 @@ OWASP **ASVS 5.0.0**(17챕터 345요구사항 — L1 70 · L2 183 · L3 92) 기�
 
 ## ios-design-plugin
 
-iOS·iPadOS 화면을 설계·구현·검토할 때 쓰는 스킬 6종을 제공합니다. 외부 MIT 스킬 저장소 두 곳에서 앱 개발에 쓸 것만 골라 넣었습니다.
+iOS·iPadOS 화면을 설계·구현·검토할 때 쓰는 스킬 4종을 제공합니다. 외부 MIT 스킬 저장소 두 곳에서 앱 개발에 쓸 것만 골라 iOS 에 맞게 고쳤습니다.
 
 ### 설치
 
@@ -1070,22 +1070,25 @@ iOS·iPadOS 화면을 설계·구현·검토할 때 쓰는 스킬 6종을 제공
 
 | 스킬 | 한 줄 설명 | 출처 |
 |---|---|---|
-| `apple-design` | Apple HIG 기준 설계·검토. 화면별로 볼 지침 쪽과 심각도·보고 형식을 정함 | dickwu/apple-design-skill |
-| `emil-apple-design` | 스프링·중간에 끊기는 전환·재질·글자 원칙. 예시는 웹(CSS·JS)이라 원칙만 옮겨 씀 | emilkowalski/skills |
-| `gestures` | 손가락을 따라가는 끌기·밀기·시트. 예시는 웹 | emilkowalski/skills |
-| `emil-design-eng` | 세부 마감 점검. 예시는 웹 | emilkowalski/skills |
-| `break-ui` | 긴 이름·빈 목록·큰 숫자로 화면 깨 보기 | emilkowalski/skills |
-| `write-swift` | Swift 6 동시성·API 설계·성능·Swift Testing | emilkowalski/skills |
+| `apple-design` | Apple HIG 기준 새 화면 설계·구현과 검토. 화면별로 볼 지침 쪽과 심각도·보고 형식을 정함 | dickwu/apple-design-skill |
+| `emil-apple-design` | 직접 만드는 끌기·밀기·스프링 모션. 시스템 컴포넌트를 먼저 쓰고, 예시는 SwiftUI·UIKit | emilkowalski/skills |
+| `break-ui` | 긴 이름·빈 목록·큰 숫자로 화면 깨 보기. 제품 화면은 그대로 두고 Preview·시험 자료로 넣음 | emilkowalski/skills |
+| `write-swift` | Swift 6 동시성(프로젝트 설정별)·API 설계·성능·Swift Testing. 필요한 iOS 버전 표시 | emilkowalski/skills |
 
 ### HIG 원문 (~/.claude/repo)
 
-Apple 지침 원문은 MIT 라이선스에 포함되지 않아 이 저장소에 넣지 않습니다. 대신 `apple-design` 이 처음 불릴 때 원본 저장소의 고정 커밋(`1a49b22`)을 `~/.claude/repo/apple-design-skill` 에 받아 읽습니다. 이미 있으면 받지 않고, 받지 못하면 그 사실을 알린 뒤 아는 내용으로 검토합니다.
+Apple 지침 원문은 MIT 라이선스에 포함되지 않아 이 저장소에 넣지 않습니다. 대신 `apple-design` 이 처음 불릴 때 원본 저장소의 고정 커밋(`1a49b22`)을 `~/.claude/repo/apple-design-skill` 에 받아 읽습니다. 고정 커밋의 파일이 온전하면 네트워크를 쓰지 않고, 빠지거나 바뀐 파일이 있으면 다시 받아 되돌립니다. 받지 못하면 그 사실을 알린 뒤 아는 내용으로 검토합니다.
 
 ### 출처와 갱신
 
-- 각 스킬 폴더의 `LICENSE`(MIT)와 `SOURCE.txt`(저장소·커밋·바꾼 곳)를 함께 둡니다. 바꾼 곳은 `apple-design` 의 원문 받기 한 문단과 `emil-apple-design` 의 이름뿐입니다
-- 자동으로 갱신되지 않습니다. 갱신할 때는 원본에서 다시 복사하고 `SOURCE.txt` 의 커밋을 고칩니다. `apple-design` 은 본문의 고정 커밋도 함께 고칩니다
-- emilkowalski/skills 의 나머지 18종은 웹·React 용이라 넣지 않았습니다. 본문이 가리키는 `prototype`·`review-animations`·`animation-performance` 는 이 플러그인에 없습니다
+- 각 스킬 폴더의 `LICENSE`(MIT)와 `SOURCE.txt`(저장소·커밋·바꾼 곳)를 함께 둡니다. 네 스킬 모두 수정본입니다
+- 자동으로 갱신되지 않습니다. 갱신할 때는 원본의 달라진 곳만 옮기고 `SOURCE.txt` 의 커밋을 고칩니다(통째로 복사하면 고친 내용이 지워집니다). `apple-design` 은 본문의 고정 커밋도 함께 고칩니다
+- 1.0.2 에서 바꾼 곳
+  - `apple-design`: Apple 원문과 다르던 규칙(재질·버튼 크기·명암비·화면 모드 설정 등)을 원문 세기로 고치고, 새 화면 절차를 더하고, 원문 받기를 파일이 온전한지로 판정하게 바꿈
+  - `write-swift`: 격리 조언을 프로젝트 설정에 맞추게 바꾸고, 필요한 iOS 버전을 적고, SDK 에 없는 API 를 뺌
+  - `emil-apple-design`: 웹 코드를 빼고 SwiftUI·UIKit 으로 다시 씀. 뺀 스킬 `gestures`·`emil-design-eng` 의 핵심 규칙을 합침
+  - `break-ui`: 화면에 시험용 토글을 넣던 단계를 없앰
+- emilkowalski/skills 의 나머지 스킬은 웹·React 용이라 넣지 않았습니다
 
 ---
 

@@ -1,4 +1,8 @@
 source: https://github.com/dickwu/apple-design-skill
 commit: 1a49b2289d23e34be196334786c8d176827586a5
 path: plugin/skills/apple-design (Apple 지침 원문을 뺀 플러그인판)
-change: SKILL.md 의 "references/hig/ are missing" 문단을 "필요할 때 고정 커밋의 원문을 ~/.claude/repo 에 받아 읽음"으로 바꿈
+status: 수정본(MIT). 2026-12-25 수정
+change: SKILL.md — 원문 받기를 고정 커밋의 추적 파일이 온전한지로 판정하게 바꾸고 성공·실패 지시를 나눔
+change: SKILL.md — 원문과 다르던 규칙 수정(재질·버튼 44pt·명암비·화면 모드 설정·Avoid 수준의 표현·버튼 이름·오류 문구), "원문이 우선" 추가
+change: SKILL.md — 네이티브 새 화면 절차 추가, 설명문을 iOS·iPadOS 설계·구현·검토용으로 바꾸고 포르투갈어 예시 삭제
+change: references/tokens.md·web-build.md·hig/liquid-glass.md — 위 규칙에 맞춰 명암비·화면 모드·재질·버튼 크기 문구 수정

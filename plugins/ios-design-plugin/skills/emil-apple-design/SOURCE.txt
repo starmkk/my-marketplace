@@ -1,4 +1,7 @@
 source: https://github.com/emilkowalski/skills
 commit: 82d613b20ae1ef6e8c1951232d8f8edabf784f95
-path: skills/apple-design
-change: SKILL.md 의 name 을 apple-design 에서 emil-apple-design 으로 바꿈
+path: skills/apple-design (주), skills/gestures·skills/emil-design-eng (일부 규칙)
+status: 수정본(MIT). 2026-12-25 수정
+change: name 을 apple-design 에서 emil-apple-design 으로 바꿈
+change: 웹 코드(CSS·JS)와 반투명 재질·툴바 만들기를 빼고 SwiftUI·UIKit API 와 예시 코드로 다시 씀. "시스템 컴포넌트 먼저" 추가
+change: gestures 의 끌기 규칙(1:1 추적·속도 이어받기·중간에 잡기·고무줄)과 emil-design-eng 의 빈도별 결정표를 합침
