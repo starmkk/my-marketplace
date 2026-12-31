@@ -18,7 +18,9 @@ Notion 의 리포트를 읽고 조치 항목을 사용자와 결정함. 생성·
 - 저장소: `CLAUDE_INSIGHTS_DIR` → `/workspace/work/claude/claude-insights`(컨테이너) →
   `~/work/claude/claude-insights`(호스트) 중 먼저 있는 곳. `config.env` 에서 `HOST_LABEL`·`NOTION_DATA_SOURCE_ID` 를 읽음
   - 저장소가 없으면 HOST_LABEL 은 `hostname` 소문자, 리포트 DB 는
-    `collection://41be93ff-c5a8-818a-9215-000b32131bbe`
+    `collection://447e93ff-c5a8-8189-9d86-000bf99ed0f2`
+  - 이전 리포트 DB(「Claude Code 리포트(2026)」, 2026-12-31 까지 게시분):
+    `collection://41be93ff-c5a8-818a-9215-000b32131bbe` — 속성 이름·값은 같음
 - Notion 도구는 한 번에 로드: `ToolSearch({query: "select:mcp__claude_ai_Notion__notion-query-data-sources,mcp__claude_ai_Notion__notion-fetch,mcp__claude_ai_Notion__notion-update-page", max_results: 3})`
   - DB 스키마는 아래 표가 정본 — 별도 fetch 하지 않음
 
@@ -41,7 +43,7 @@ Notion 의 리포트를 읽고 조치 항목을 사용자와 결정함. 생성·
 | `weekly` · `monthly` | 최신 주간 · 월간 |
 | `--host all|aip1|aip2` | 호스트 필터(기본 HOST_LABEL) |
 
-조회는 `notion-query-data-sources` SQL 1회: `SELECT url, "제목", "키", "검토", "유형", "date:기간:start", "date:기간:end", "조치 항목", "관련 이슈" FROM "<DB>" WHERE "호스트" = ? AND ...` (값은 `params` 로 바인딩)
+조회는 현재 DB 와 이전 DB 에 `notion-query-data-sources` SQL 을 각각 1회(두 주소가 같으면 1회) 하고 결과를 합쳐 범위를 적용함: `SELECT url, "제목", "키", "검토", "유형", "date:기간:start", "date:기간:end", "조치 항목", "관련 이슈" FROM "<DB>" WHERE "호스트" = ? AND ...` (값은 `params` 로 바인딩)
 
 ## 2. 조치 항목 수집
 
