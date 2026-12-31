@@ -74,6 +74,9 @@ Specs, designs, and plans (`.md`) keep a **main file ≤ 500 lines**; anything l
 - A report the user reads or passes on (final report, analysis summary) explains each
   abbreviation, metric, and internal step name at first use, or ends with a glossary table
   (2026-11-30: one final-report session drew 8 follow-up questions — p50/p99, 401/405 tail, ASan)
+- A measurement table shows every setting that changes the result (e.g. min/max/num_speakers,
+  precision, model version) as a column, or in the caption when it is the same for all rows
+  (2026-12-30: the user asked twice which speaker settings a DER table used, then asked for a new one)
 
 ## Development Log (`docs/dev-logs/`) (IMPORTANT)
 
