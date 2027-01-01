@@ -29,7 +29,7 @@
     {
       "name": "research-plugin",
       "source": "./plugins/research-plugin",
-      "description": "조사 전문 에이전트 — 양자화·모델 압축 논문 문헌 조사, 특허 선행기술·청구항 설계, 외부 레퍼런스 구현 대조 에이전트 3종 제공"
+      "description": "조사 도구 모음 — 양자화·모델 압축 논문 문헌 조사, 특허 선행기술·청구항 설계, 외부 레퍼런스 구현 대조 에이전트 3종 + 영상 자료를 캡처와 함께 노션 문서로 정리하는 스킬(video-research) 1종 제공"
     },
     {
       "name": "secure-coding-plugin",
