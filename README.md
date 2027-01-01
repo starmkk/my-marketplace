@@ -12,7 +12,7 @@
 
 | 플러그인 | 버전 | 구성 | 한 줄 설명 |
 |---|---|---|---|
-| `dev-helper-plugin` | 1.0.59 | 스킬 10종 + 훅 2종 | git 커밋 자동화 + PyTorch 프로젝트 하네스 + 세션 인계 문서·재개 + 모델 프로필 전환 + 리포트 검토 인터뷰 + Notion 이슈 등록 + 단말 설정 기록·복원 + PT→MNN 포팅 측정 지표·리포트 + 압축 보완 훅 |
+| `dev-helper-plugin` | 1.0.60 | 스킬 11종 + 훅 2종 | git 커밋 자동화 + PyTorch 프로젝트 하네스 + 세션 인계 문서·재개 + 모델 프로필 전환 + 리포트 검토 인터뷰 + Notion 이슈 등록 + 단말 설정 기록·복원 + PT→MNN 포팅 측정 지표·리포트 + macOS 디스크 점검·정리 + 압축 보완 훅 |
 | `on-device-ai-plugin` | 1.1.13 | 스킬 7종 + 에이전트 1종 | 온디바이스 AI 모델 개발 레퍼런스 |
 | `kws-speech-plugin` | 1.0.4 | 스킬 2종 | KWS 학습용 한국어 합성 데이터 파이프라인 |
 | `code-quality-plugin` | 1.0.20 | 스킬 4종 + 에이전트 1종 + 훅 5종 | 6원칙 코드 리뷰 + C++/lint 컨벤션 + diff 리뷰 형식 + Serena 우선 검색 + 시스템 python pytest 차단 + pkill/pgrep -f 자기 매칭 차단 + 루트·네트워크 마운트 상위 find 차단 + 빈 변수로 시작하는 쓰기 경로 차단 |
@@ -26,7 +26,7 @@
 
 ## dev-helper-plugin
 
-개발 워크플로우 자동화 스킬 10종을 제공합니다.
+개발 워크플로우 자동화 스킬 11종을 제공합니다.
 
 ### 설치
 
@@ -48,6 +48,7 @@
 | `port-metrics` | PT→MNN 포팅 5단계(PT·pymnn·C++ CLI·단말 CLI·단말 앱) 공통 측정 지표 — 임계 동결·체크리스트·판정·표준 리포트 생성(`skills/port-metrics/scripts/make_report.py`) |
 | `update-plugins` | 원본 미push 커밋 점검(확인 후 gh push) 뒤 vibe-coding-tools plugin 을 호스트에서 갱신하고 claude-insights `--sync-env` 로 voiceguard 컨테이너 user scope 에, `/workspace` project scope 는 직접 반영 — 결과 표(이전·이후·scope·조치) |
 | `session-coordinator` | 한 조율 세션이 여러 Claude Code 세션(tmux pane)을 감시·중계·자동 재개 — 컨텍스트 % 판독·통지 문턱(기본 65%) handoff 통지·역할별 effort·자동 압축 창·[준비됨] 조건 검사 뒤 `/clear`·2단계·§10 주입, 빌드·측정 보호 구간 보류·해제, 병합 대조, 작업 세션 쪽 [준비됨] 규약(`scripts/coordinator.py snapshot\|check\|extract`) |
+| `disk-manage` | macOS 디스크 사용량 기록·비교로 늘어난 경로를 찾고, 정리 후보를 승인받아 휴지통으로 이동(보호 경로 거부·개수 대조) — "디스크 점검해줘" 또는 `/dev-helper-plugin:disk-manage`, 검증: `skills/disk-manage/scripts/test-disk-manage.sh` |
 
 ---
 
