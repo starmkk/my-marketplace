@@ -16,7 +16,7 @@
 | `on-device-ai-plugin` | 1.1.13 | 스킬 7종 + 에이전트 1종 | 온디바이스 AI 모델 개발 레퍼런스 |
 | `kws-speech-plugin` | 1.0.4 | 스킬 2종 | KWS 학습용 한국어 합성 데이터 파이프라인 |
 | `code-quality-plugin` | 1.0.20 | 스킬 4종 + 에이전트 1종 + 훅 5종 | 6원칙 코드 리뷰 + C++/lint 컨벤션 + diff 리뷰 형식 + Serena 우선 검색 + 시스템 python pytest 차단 + pkill/pgrep -f 자기 매칭 차단 + 루트·네트워크 마운트 상위 find 차단 + 빈 변수로 시작하는 쓰기 경로 차단 |
-| `research-plugin` | 1.0.2 | 스킬 1종 + 에이전트 3종 | 논문 문헌·특허 선행기술·레퍼런스 구현 조사 + 영상 자료 조사(캡처·노션 문서) |
+| `research-plugin` | 1.0.3 | 스킬 1종 + 에이전트 3종 | 논문 문헌·특허 선행기술·레퍼런스 구현 조사 + 영상 자료 조사(캡처·노션 문서) |
 | `secure-coding-plugin` | 1.0.8 | 스킬 7종 + 에이전트 1종 + 훅 1종 | 한국 전자정부 SW 개발보안(시큐어코딩) 공식 가이드 레퍼런스 + OWASP MASVS·ASVS 국제표준 보완 |
 | `project-board` | 1.0.4 | mod(훅 모듈) 1종 | 오른쪽 패널에 로드맵 진행 단계·남은 작업과 예상 소요·개발용어·결정 사항(현재/지난/앞으로)·세션 시작 대비 변경 표시 |
 | `workflow-policy-plugin` | 1.0.29 | 스킬 5종 + 에이전트 2종 + 훅 1종 | 전역 CLAUDE.md 상세판 — 서브에이전트 위임·코드 작성 리뷰 절차·문서 정책·AskUserQuestion·macOS 파일 함정 + Agent `subagent_type` 누락 차단·`name`(팀원) 수명 안내 |
@@ -699,6 +699,7 @@ serena 인덱스 밖(외부 저장소, `site-packages`)이거나 비코드 파�
 
 - 흐름: 자막·화면 확인 → 캡처 후보 HTML → 컷 선택 → 노션 문서 작성("검토 중")
 - 필요한 것: 내장 브라우저, 노션 커넥터, `python3`(표준 라이브러리만 사용)
+- 저장 위치: 스킬 안의 `references/research-targets.md` 에서 관리합니다. 노션 목록을 이름으로 찾으므로, 다른 컴퓨터에서도 같은 노션 계정만 연결하면 됩니다(1.0.3)
 - 검증: `plugins/research-plugin/skills/video-research` 에서 `env -u PYTHONPATH python3 -m unittest discover -s scripts/tests -t scripts`
 
 ### 에이전트 한눈에 보기

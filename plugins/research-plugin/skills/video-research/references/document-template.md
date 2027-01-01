@@ -41,4 +41,4 @@
 </image>
 ```
 
-본보기 문서의 주소는 `research-targets.md` 에 있다.
+본보기 문서를 찾는 방법은 `research-targets.md` 의 「노션 대상」에 있다.
